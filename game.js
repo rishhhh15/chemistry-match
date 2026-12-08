@@ -116,9 +116,14 @@
 
     const elements = elementDatabase.getRandomElements(3);
     elements.forEach((element, index) => {
-      const cardState = index === 1 ? "matched" : "normal";
-      previewCards.push(cardRenderer.createSymbolCard(element, cardState));
-      previewCards.push(cardRenderer.createElementCard(element, cardState));
+      if (index === 1) {
+        previewCards.push(cardRenderer.createElementCard(element));
+        previewCards.push(cardRenderer.createPropertyCard(element, 0));
+      } else {
+        const cardState = index === 2 ? "matched" : "normal";
+        previewCards.push(cardRenderer.createSymbolCard(element, cardState));
+        previewCards.push(cardRenderer.createElementCard(element, cardState));
+      }
     });
   }
 
@@ -248,7 +253,7 @@
 
   function drawCardPreview(width, height) {
     const compact = width < 400;
-    drawText("MATCH EACH ELEMENT NAME WITH ITS SYMBOL", width / 2, 53, `${compact ? "11px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText("MATCH NAMES WITH THEIR SYMBOL OR PROPERTY", width / 2, 53, `${compact ? "10px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText(
       "Select two cards to check your match. Deselect a pair to retry.",
       width / 2,
@@ -363,8 +368,8 @@
       status.textContent = "Select Level 1 Training or Level 2 Challenge.";
     } else if (state === STATES.PLAYING) {
       const level = LEVELS[selectedLevel];
-      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Match each element name with its symbol. Press Space or Escape to pause.`);
-      status.textContent = `Level ${level.number}, ${level.name} selected. Match each element name with its symbol.`;
+      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Match element names with their symbols or properties. Press Space or Escape to pause.`);
+      status.textContent = `Level ${level.number}, ${level.name} selected. Match element names with their symbols or properties.`;
     } else if (state === STATES.PAUSED) {
       canvas.setAttribute("aria-label", "Game paused. Press Space or Escape, or select Resume.");
       status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
@@ -423,6 +428,49 @@
     return changed;
   }
 
+  function getMatchingPair(firstCard, secondCard) {
+    if (!firstCard || !secondCard) return null;
+
+    if (
+      (firstCard.type === "symbol" && secondCard.type === "element") ||
+      (firstCard.type === "element" && secondCard.type === "symbol")
+    ) {
+      const symbolCard = firstCard.type === "symbol" ? firstCard : secondCard;
+      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
+      const element = elementDatabase.getElementByAtomicNumber(symbolCard.atomicNumber);
+      if (
+        element &&
+        element.atomicNumber === elementCard.atomicNumber &&
+        element.symbol === symbolCard.symbol &&
+        element.name === elementCard.name
+      ) {
+        return { element, feedback: `Correct match! ${element.name} and ${element.symbol} belong together.` };
+      }
+      return null;
+    }
+
+    if (
+      (firstCard.type === "element" && secondCard.type === "property") ||
+      (firstCard.type === "property" && secondCard.type === "element")
+    ) {
+      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
+      const propertyCard = firstCard.type === "property" ? firstCard : secondCard;
+      const element = elementDatabase.getElementByAtomicNumber(elementCard.atomicNumber);
+      const property = propertyCard.propertyIndex === "description"
+        ? element && element.description
+        : element && element.properties[propertyCard.propertyIndex];
+      if (
+        element &&
+        element.atomicNumber === propertyCard.atomicNumber &&
+        element.name === elementCard.name &&
+        property === propertyCard.text
+      ) {
+        return { element, feedback: `Correct match! ${element.name} matches that property.` };
+      }
+    }
+    return null;
+  }
+
   function selectCardById(cardId) {
     if (state !== STATES.PLAYING) return false;
     const card = previewCards.find((previewCard) => previewCard.id === cardId);
@@ -459,27 +507,15 @@
     if (selectedCardIds.length === 2) {
       const firstCard = previewCards.find((previewCard) => previewCard.id === selectedCardIds[0]);
       const secondCard = previewCards.find((previewCard) => previewCard.id === selectedCardIds[1]);
-      const symbolCard = firstCard.type === "symbol" ? firstCard : secondCard;
-      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
-      const databaseElement = symbolCard.type === "symbol"
-        ? elementDatabase.getElementByAtomicNumber(symbolCard.atomicNumber)
-        : null;
-      const isMatch = Boolean(
-        databaseElement &&
-        symbolCard.type === "symbol" &&
-        elementCard.type === "element" &&
-        databaseElement.atomicNumber === elementCard.atomicNumber &&
-        databaseElement.symbol === symbolCard.symbol &&
-        databaseElement.name === elementCard.name
-      );
+      const matchingPair = getMatchingPair(firstCard, secondCard);
 
-      if (isMatch) {
+      if (matchingPair) {
         [firstCard, secondCard].forEach((matchedCard) => {
           matchedCard.available = false;
           cardRenderer.setCardVisualState(matchedCard, "matched");
         });
         selectedCardIds = [];
-        status.textContent = `Correct match! ${databaseElement.name} and ${databaseElement.symbol} belong together.`;
+        status.textContent = matchingPair.feedback;
       } else {
         [firstCard, secondCard].forEach((incorrectCard) => {
           cardRenderer.setCardVisualState(incorrectCard, "incorrect");

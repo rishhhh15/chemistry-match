@@ -80,6 +80,8 @@
       id: `property-${element.atomicNumber}-${propertyIndex}`,
       type: "property",
       text,
+      atomicNumber: element.atomicNumber,
+      propertyIndex,
       available: state !== "matched",
       state,
       hoverProgress: state === "hovered" ? 1 : 0,
