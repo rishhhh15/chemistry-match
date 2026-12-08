@@ -269,7 +269,7 @@
     elapsedTime += deltaTime;
     stateTransitionRemaining = Math.max(0, stateTransitionRemaining - deltaTime);
     if (state === STATES.PLAYING) playingTime += deltaTime;
-    if (state === STATES.PLAYING && selectedLevel === 2) {
+    if (state === STATES.PLAYING && selectedLevel === 2 && !completionPending) {
       level2TimeRemaining = Math.max(0, level2TimeRemaining - timerDeltaTime);
       if (level2TimeRemaining === 0) {
         blockerCollisionDetected = false;
@@ -311,15 +311,34 @@
 
     const elements = elementDatabase.getRandomElements(3);
     requiredPairCount = elements.length;
+    const propertyChoice = findUniquePropertyPair(elements);
     elements.forEach((element, index) => {
-      if (index === 1) {
+      if (index === propertyChoice.elementIndex) {
         previewCards.push(cardRenderer.createElementCard(element));
-        previewCards.push(cardRenderer.createPropertyCard(element, 0));
+        previewCards.push(cardRenderer.createPropertyCard(element, propertyChoice.propertyIndex));
       } else {
         previewCards.push(cardRenderer.createSymbolCard(element));
         previewCards.push(cardRenderer.createElementCard(element));
       }
     });
+    for (let index = previewCards.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [previewCards[index], previewCards[swapIndex]] = [previewCards[swapIndex], previewCards[index]];
+    }
+  }
+
+  function findUniquePropertyPair(elements) {
+    const preferredOrder = [1, 0, 2].filter((index) => index < elements.length);
+    for (const elementIndex of preferredOrder) {
+      const target = elements[elementIndex];
+      const others = elements.filter((_, index) => index !== elementIndex);
+      for (let propIndex = 0; propIndex < target.properties.length; propIndex += 1) {
+        const text = target.properties[propIndex];
+        const isShared = others.some((other) => other.properties.includes(text));
+        if (!isShared) return { elementIndex, propertyIndex: propIndex };
+      }
+    }
+    return { elementIndex: Math.min(1, elements.length - 1), propertyIndex: "description" };
   }
 
   function roundedRectPath(x, y, width, height, radius) {
@@ -413,10 +432,11 @@
   }
 
   function drawLevelSelect(width, height) {
+    const compact = width < 440;
     drawBackground(width, height);
     drawText("GAME G0391  /  LEVEL SELECT", 24, 28, "11px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
-    drawText("Choose your level", width / 2, height * 0.28, "600 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
-    drawText("Exactly two ways to explore chemistry.", width / 2, height * 0.36, "13px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+    drawText("Choose your level", width / 2, height * 0.28, `600 ${compact ? "22px" : "30px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText("Exactly two ways to explore chemistry.", width / 2, height * 0.36, `${compact ? "11px" : "13px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
 
     const gap = 12;
     const sidePadding = Math.min(28, width * 0.07);
@@ -442,15 +462,23 @@
       drawButton("SELECT  →", `select-${level.number}`, x + 10, y + 91, cardWidth - 20, 27, false);
     });
 
-    drawText("TRAINING: NO TIMER  ·  CHALLENGE: 90 SECONDS", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
-    drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
+    if (compact) {
+      drawText("TRAINING: NO TIMER  ·  CHALLENGE: 90S", width / 2, height - 74, "9px 'DM Mono', Consolas, monospace", "#8fa19b");
+      drawButton("BACK TO MENU", "menu", width / 2 - 63, height - 54, 126, 36, false);
+    } else {
+      drawText("TRAINING: NO TIMER  ·  CHALLENGE: 90 SECONDS", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
+      drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
+    }
   }
 
   function drawPairProgress(width, textY, completed, total, score) {
-    drawText(`PAIRS MATCHED  ${completed} / ${total}`, 18, textY, "8px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
+    const compact = width < 400;
+    const leftMargin = compact ? 14 : 18;
+    const rightMargin = compact ? 14 : 20;
+    drawText(`PAIRS MATCHED  ${completed} / ${total}`, leftMargin, textY, "8px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
     drawText(`SCORE  ${String(score).padStart(3, "0")}`, width / 2, textY, "8px 'DM Mono', Consolas, monospace", "#c6ed82");
-    const progressWidth = Math.min(110, width * 0.30);
-    const progressX = width - progressWidth - 20;
+    const progressWidth = Math.min(110, width * (compact ? 0.22 : 0.30));
+    const progressX = width - progressWidth - rightMargin;
     const progress = total > 0 ? completed / total : 0;
     roundedRectPath(progressX, textY - 4, progressWidth, 8, 4);
     context.fillStyle = "rgba(141, 202, 189, 0.16)";
@@ -484,7 +512,7 @@
     drawText(
       `TIME ${formatCountdown(level2TimeRemaining)}`,
       width / 2,
-      timerY + 16,
+      timerY + timerHeight / 2,
       `${compact ? "9px" : "10px"} 'DM Mono', Consolas, monospace`,
       isUrgent ? "#ffad91" : "#c6ed82"
     );
@@ -635,8 +663,13 @@
     if (state === STATES.PLAYING) {
       drawButton("PAUSE Ⅱ", "pause", width - 104, 13, 80, 34, false);
       drawCardPreview(width, height);
-      drawText("SPACE OR ESC  ·  PAUSE", width / 2, height - 26, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
-      drawButton(selectedLevel === 2 ? "LEVEL MENU" : "LEVEL SELECT", "level-select", 24, height - 58, 126, 36, false);
+      if (width < 460) {
+        drawButton(selectedLevel === 2 ? "LEVEL MENU" : "LEVEL SELECT", "level-select", 18, height - 54, 118, 34, false);
+        drawText("SPACE/ESC · PAUSE", width - 18, height - 37, "9px 'DM Mono', Consolas, monospace", "#8fa19b", "right");
+      } else {
+        drawText("SPACE OR ESC  ·  PAUSE", width / 2, height - 26, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
+        drawButton(selectedLevel === 2 ? "LEVEL MENU" : "LEVEL SELECT", "level-select", 24, height - 58, 126, 36, false);
+      }
       return;
     }
 
@@ -866,8 +899,17 @@
     const level = LEVELS[levelNumber];
     if (!level) return false;
     if (state === STATES.MENU && !transitionTo(STATES.LEVEL_SELECT)) return false;
+    if (
+      state === STATES.PLAYING ||
+      state === STATES.PAUSED ||
+      state === STATES.LEVEL_COMPLETE ||
+      state === STATES.GAME_OVER
+    ) {
+      if (!returnToLevelSelect()) return false;
+    }
     if (state !== STATES.LEVEL_SELECT) return false;
 
+    pointerInputBlockedUntil = performance.now() + 250;
     selectedLevel = level.number;
     createPreviewCards();
     trainingLevel.classList.toggle("is-selected", level.number === 1);
