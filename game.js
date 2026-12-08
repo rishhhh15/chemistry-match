@@ -78,6 +78,9 @@
   let state = STATES.MENU;
   let selectedLevel = null;
   let previewCards = [];
+  let completedPairs = 0;
+  let requiredPairCount = 0;
+  let completionPending = false;
   let selectedCardIds = [];
   let cardLayout = [];
   let hoveredCardId = null;
@@ -106,21 +109,33 @@
     if (cardRenderer && previewCards.length > 0) {
       cardRenderer.updateCardTransitions(previewCards, hoveredCardId, deltaTime);
     }
+    if (
+      completionPending &&
+      state === STATES.PLAYING &&
+      !previewCards.some((card) => card.state === "correct")
+    ) {
+      completionPending = false;
+      transitionTo(STATES.LEVEL_COMPLETE);
+    }
   }
 
   function createPreviewCards() {
     previewCards = [];
+    completedPairs = 0;
+    requiredPairCount = 0;
+    completionPending = false;
     selectedCardIds = [];
     hoveredCardId = null;
     if (!elementDatabase || !cardRenderer) return;
 
     const elements = elementDatabase.getRandomElements(3);
+    requiredPairCount = elements.length;
     elements.forEach((element, index) => {
       if (index === 1) {
         previewCards.push(cardRenderer.createElementCard(element));
         previewCards.push(cardRenderer.createPropertyCard(element, 0));
       } else {
-        const cardState = index === 2 ? "matched" : "normal";
+        const cardState = selectedLevel === 1 ? "normal" : index === 2 ? "matched" : "normal";
         previewCards.push(cardRenderer.createSymbolCard(element, cardState));
         previewCards.push(cardRenderer.createElementCard(element, cardState));
       }
@@ -247,27 +262,52 @@
       drawButton("SELECT  →", `select-${level.number}`, x + 10, y + 91, cardWidth - 20, 27, false);
     });
 
-    drawText("No matching gameplay is active in this phase.", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
+    drawText("Training is playable; Challenge timing and blockers are not active yet.", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
     drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
   }
 
   function drawCardPreview(width, height) {
     const compact = width < 400;
-    drawText("MATCH NAMES WITH THEIR SYMBOL OR PROPERTY", width / 2, 53, `${compact ? "10px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
-    drawText(
-      "Select two cards to check your match. Deselect a pair to retry.",
-      width / 2,
-      75,
-      `${compact ? "7px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
-      "#a9bbb4"
-    );
+    const training = selectedLevel === 1;
+    if (training) {
+      drawText(`LEVEL 1 TRAINING · MATCH ALL ${requiredPairCount} PAIRS`, width / 2, 51, `${compact ? "11px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+      drawText("Match each name with its symbol or property. No time limit.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
+      drawText("Select two cards; incorrect pairs can be retried.", width / 2, 87, `${compact ? "7px" : "9px"} 'DM Sans', 'Segoe UI', sans-serif`, "#8fa19b");
+      drawText(`PAIRS MATCHED  ${completedPairs} / ${requiredPairCount}`, 18, 106, "8px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
+
+      const progressWidth = Math.min(110, width * 0.30);
+      const progressX = width - progressWidth - 20;
+      const progress = requiredPairCount > 0 ? completedPairs / requiredPairCount : 0;
+      roundedRectPath(progressX, 102, progressWidth, 8, 4);
+      context.fillStyle = "rgba(141, 202, 189, 0.16)";
+      context.fill();
+      if (progress > 0) {
+        roundedRectPath(progressX, 102, progressWidth * progress, 8, 4);
+        context.fillStyle = "#65e2ca";
+        context.fill();
+      }
+    } else {
+      drawText("MATCH NAMES WITH THEIR SYMBOL OR PROPERTY", width / 2, 53, `${compact ? "10px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+      drawText(
+        "Select two cards to check your match. Deselect a pair to retry.",
+        width / 2,
+        75,
+        `${compact ? "7px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
+        "#a9bbb4"
+      );
+    }
 
     if (!cardRenderer) {
       drawText("Card renderer is unavailable.", width / 2, height / 2, "12px 'DM Sans', 'Segoe UI', sans-serif", "#ffad91");
       return;
     }
 
-    const area = { x: 18, y: 88, width: width - 36, height: height - 160 };
+    const area = {
+      x: 18,
+      y: training ? 118 : 88,
+      width: width - 36,
+      height: height - (training ? 190 : 160),
+    };
     cardLayout = cardRenderer.renderCards(context, previewCards, area, {
       hoveredCardId,
       gap: compact ? 10 : 14,
@@ -297,8 +337,16 @@
       return;
     }
 
-    const isComplete = state === STATES.LEVEL_COMPLETE;
-    drawText(isComplete ? "LEVEL COMPLETE" : "GAME OVER", width / 2, height * 0.40, "700 29px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
+    if (state === STATES.LEVEL_COMPLETE) {
+      drawText(selectedLevel === 1 ? "TRAINING COMPLETE" : "LEVEL COMPLETE", width / 2, height * 0.36, "700 27px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
+      drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#65e2ca");
+      drawText("All pairs are complete. Great work!", width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawButton("RETURN TO LEVEL MENU", "level-select", width / 2 - 110, height * 0.60, 220, 42, true);
+      drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
+      return;
+    }
+
+    drawText("GAME OVER", width / 2, height * 0.40, "700 29px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
     drawText("This engine state is ready for a later gameplay phase.", width / 2, height * 0.50, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
     drawButton("LEVEL SELECT", "level-select", width / 2 - 84, height * 0.58, 168, 40, true);
     drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.58 + 52, 168, 38, false);
@@ -374,7 +422,9 @@
       canvas.setAttribute("aria-label", "Game paused. Press Space or Escape, or select Resume.");
       status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
     } else if (state === STATES.LEVEL_COMPLETE) {
-      status.textContent = "Level complete state. Completion gameplay is not implemented yet.";
+      const level = LEVELS[selectedLevel];
+      canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Return to the level menu or main menu.`);
+      status.textContent = `Level ${level.number} ${level.name} complete. ${completedPairs} pairs matched.`;
     } else {
       status.textContent = "Game over state. Game over logic is not implemented yet.";
     }
@@ -387,6 +437,9 @@
     if (state !== STATES.MENU && !transitionTo(STATES.MENU)) return false;
     selectedLevel = null;
     previewCards = [];
+    completedPairs = 0;
+    requiredPairCount = 0;
+    completionPending = false;
     selectedCardIds = [];
     hoveredCardId = null;
     trainingLevel.classList.remove("is-selected");
@@ -399,6 +452,9 @@
     if (state === STATES.PLAYING || state === STATES.PAUSED) {
       selectedLevel = null;
       previewCards = [];
+      completedPairs = 0;
+      requiredPairCount = 0;
+      completionPending = false;
       selectedCardIds = [];
       hoveredCardId = null;
       return transitionTo(STATES.LEVEL_SELECT);
@@ -406,6 +462,9 @@
     if (state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
       selectedLevel = null;
       previewCards = [];
+      completedPairs = 0;
+      requiredPairCount = 0;
+      completionPending = false;
       selectedCardIds = [];
       hoveredCardId = null;
       return transitionTo(STATES.LEVEL_SELECT);
@@ -472,7 +531,15 @@
           cardRenderer.setCardVisualState(matchedCard, "correct");
         });
         selectedCardIds = [];
-        status.textContent = matchingPair.feedback;
+        if (selectedLevel === 1) {
+          completedPairs = Math.min(completedPairs + 1, requiredPairCount);
+          completionPending = completedPairs === requiredPairCount;
+          status.textContent = completionPending
+            ? `${matchingPair.feedback} All ${requiredPairCount} training pairs matched.`
+            : `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
+        } else {
+          status.textContent = matchingPair.feedback;
+        }
       } else {
         [firstCard, secondCard].forEach((incorrectCard) => {
           cardRenderer.setCardVisualState(incorrectCard, "incorrect");

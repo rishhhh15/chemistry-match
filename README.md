@@ -20,10 +20,13 @@ validator checks symbol/name and name/property pairs against the element
 database, rejects duplicate or unavailable cards, and gives brief feedback.
 Correct pairs become matched and unavailable; incorrect pairs can be deselected
 and retried. Scoring, moving blockers, and collision mechanics are not implemented.
+Level 1 Training presents three pairs with both match types, tracks completed
+pairs, and opens a completion screen when all three are correct. It has no time
+limit or moving blockers.
 
 The engine currently provides menu, instructions, level selection, playing,
 paused, level-complete, and game-over states. Scoring, moving blockers,
-collision mechanics, and level progression are not implemented yet.
+collision mechanics, and Level 2 challenge mechanics are not implemented yet.
 
 ## Run locally
 
