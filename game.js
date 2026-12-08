@@ -428,49 +428,6 @@
     return changed;
   }
 
-  function getMatchingPair(firstCard, secondCard) {
-    if (!firstCard || !secondCard) return null;
-
-    if (
-      (firstCard.type === "symbol" && secondCard.type === "element") ||
-      (firstCard.type === "element" && secondCard.type === "symbol")
-    ) {
-      const symbolCard = firstCard.type === "symbol" ? firstCard : secondCard;
-      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
-      const element = elementDatabase.getElementByAtomicNumber(symbolCard.atomicNumber);
-      if (
-        element &&
-        element.atomicNumber === elementCard.atomicNumber &&
-        element.symbol === symbolCard.symbol &&
-        element.name === elementCard.name
-      ) {
-        return { element, feedback: `Correct match! ${element.name} and ${element.symbol} belong together.` };
-      }
-      return null;
-    }
-
-    if (
-      (firstCard.type === "element" && secondCard.type === "property") ||
-      (firstCard.type === "property" && secondCard.type === "element")
-    ) {
-      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
-      const propertyCard = firstCard.type === "property" ? firstCard : secondCard;
-      const element = elementDatabase.getElementByAtomicNumber(elementCard.atomicNumber);
-      const property = propertyCard.propertyIndex === "description"
-        ? element && element.description
-        : element && element.properties[propertyCard.propertyIndex];
-      if (
-        element &&
-        element.atomicNumber === propertyCard.atomicNumber &&
-        element.name === elementCard.name &&
-        property === propertyCard.text
-      ) {
-        return { element, feedback: `Correct match! ${element.name} matches that property.` };
-      }
-    }
-    return null;
-  }
-
   function selectCardById(cardId) {
     if (state !== STATES.PLAYING) return false;
     const card = previewCards.find((previewCard) => previewCard.id === cardId);
@@ -507,12 +464,12 @@
     if (selectedCardIds.length === 2) {
       const firstCard = previewCards.find((previewCard) => previewCard.id === selectedCardIds[0]);
       const secondCard = previewCards.find((previewCard) => previewCard.id === selectedCardIds[1]);
-      const matchingPair = getMatchingPair(firstCard, secondCard);
+      const matchingPair = cardRenderer.validateMatch(firstCard, secondCard);
 
-      if (matchingPair) {
+      if (matchingPair.isMatch) {
         [firstCard, secondCard].forEach((matchedCard) => {
           matchedCard.available = false;
-          cardRenderer.setCardVisualState(matchedCard, "matched");
+          cardRenderer.setCardVisualState(matchedCard, "correct");
         });
         selectedCardIds = [];
         status.textContent = matchingPair.feedback;
@@ -520,7 +477,7 @@
         [firstCard, secondCard].forEach((incorrectCard) => {
           cardRenderer.setCardVisualState(incorrectCard, "incorrect");
         });
-        status.textContent = "Not a match. Both cards are highlighted; deselect either one to retry.";
+        status.textContent = `${matchingPair.feedback} Deselect either card to retry.`;
       }
     } else {
       status.textContent = "One of two cards selected. Select another card or select this card again to deselect.";

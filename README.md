@@ -15,10 +15,11 @@ without replacement.
 The standalone `cards.js` module creates and renders element-symbol,
 element-name, and element-property cards from the database. Its Canvas layout
 responds to card count and available size, and supports normal, hovered,
-selected, incorrect, and matched visual states. The PLAYING screen validates
-symbol/name and name/property pairs against the element database: correct pairs
-become matched and unavailable, while incorrect pairs can be deselected and
-retried. Scoring, moving blockers, and collision mechanics are not implemented.
+selected, correct, incorrect, and matched visual states. Its shared match
+validator checks symbol/name and name/property pairs against the element
+database, rejects duplicate or unavailable cards, and gives brief feedback.
+Correct pairs become matched and unavailable; incorrect pairs can be deselected
+and retried. Scoring, moving blockers, and collision mechanics are not implemented.
 
 The engine currently provides menu, instructions, level selection, playing,
 paused, level-complete, and game-over states. Scoring, moving blockers,

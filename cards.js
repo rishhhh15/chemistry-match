@@ -5,12 +5,13 @@
     return;
   }
 
-  const VISUAL_STATES = Object.freeze(["normal", "hovered", "selected", "matched", "incorrect"]);
+  const VISUAL_STATES = Object.freeze(["normal", "hovered", "selected", "matched", "correct", "incorrect"]);
   const STYLES = Object.freeze({
     normal: Object.freeze({ accent: "#65e2ca", fill: "#172d36", border: "rgba(141, 202, 189, 0.30)", glow: "rgba(101, 226, 202, 0.14)" }),
     hovered: Object.freeze({ accent: "#c6ed82", fill: "#203b3d", border: "rgba(198, 237, 130, 0.86)", glow: "rgba(198, 237, 130, 0.34)" }),
     selected: Object.freeze({ accent: "#c6ed82", fill: "#263c39", border: "rgba(198, 237, 130, 0.95)", glow: "rgba(198, 237, 130, 0.28)" }),
     matched: Object.freeze({ accent: "#65e2ca", fill: "#1d3938", border: "rgba(101, 226, 202, 0.88)", glow: "rgba(101, 226, 202, 0.25)" }),
+    correct: Object.freeze({ accent: "#c6ed82", fill: "#244740", border: "rgba(198, 237, 130, 0.95)", glow: "rgba(198, 237, 130, 0.38)" }),
     incorrect: Object.freeze({ accent: "#ffad91", fill: "#3d2c2d", border: "rgba(255, 173, 145, 0.92)", glow: "rgba(255, 125, 111, 0.30)" }),
   });
   const TYPE_LABELS = Object.freeze({
@@ -89,19 +90,110 @@
     };
   }
 
+  function validateMatch(firstCard, secondCard) {
+    const invalid = (reason) => Object.freeze({
+      isMatch: false,
+      matchType: null,
+      element: null,
+      feedback: "Not a match.",
+      reason,
+    });
+    if (
+      !firstCard ||
+      !secondCard ||
+      firstCard === secondCard ||
+      typeof firstCard.id !== "string" ||
+      !firstCard.id ||
+      typeof secondCard.id !== "string" ||
+      !secondCard.id ||
+      firstCard.id === secondCard.id ||
+      firstCard.available === false ||
+      secondCard.available === false ||
+      firstCard.state === "matched" ||
+      secondCard.state === "matched" ||
+      firstCard.state === "correct" ||
+      secondCard.state === "correct"
+    ) {
+      return invalid("unavailable-or-duplicate-card");
+    }
+
+    if (
+      (firstCard.type === "symbol" && secondCard.type === "element") ||
+      (firstCard.type === "element" && secondCard.type === "symbol")
+    ) {
+      const symbolCard = firstCard.type === "symbol" ? firstCard : secondCard;
+      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
+      const element = elementDatabase.getElementByAtomicNumber(symbolCard.atomicNumber);
+      const isMatch = Boolean(
+        element &&
+        element.atomicNumber === elementCard.atomicNumber &&
+        element.symbol === symbolCard.symbol &&
+        element.name === elementCard.name
+      );
+      return Object.freeze({
+        isMatch,
+        matchType: "symbol-name",
+        element: element || null,
+        feedback: isMatch
+          ? `Correct match! ${element.name} and ${element.symbol} belong together.`
+          : "Not a match. The symbol and element name do not belong together.",
+        reason: isMatch ? null : "element-identity-mismatch",
+      });
+    }
+
+    if (
+      (firstCard.type === "element" && secondCard.type === "property") ||
+      (firstCard.type === "property" && secondCard.type === "element")
+    ) {
+      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
+      const propertyCard = firstCard.type === "property" ? firstCard : secondCard;
+      const element = elementDatabase.getElementByAtomicNumber(elementCard.atomicNumber);
+      const property = propertyCard.propertyIndex === "description"
+        ? element && element.description
+        : element && element.properties[propertyCard.propertyIndex];
+      const isMatch = Boolean(
+        element &&
+        element.atomicNumber === propertyCard.atomicNumber &&
+        element.name === elementCard.name &&
+        property === propertyCard.text
+      );
+      return Object.freeze({
+        isMatch,
+        matchType: "name-property",
+        element: element || null,
+        feedback: isMatch
+          ? `Correct match! ${element.name} matches that property.`
+          : "Not a match. That property does not belong to this element.",
+        reason: isMatch ? null : "element-property-mismatch",
+      });
+    }
+
+    return invalid("unsupported-card-pair");
+  }
+
   function setCardVisualState(card, state) {
     if (!card || (card.type !== "symbol" && card.type !== "element" && card.type !== "property")) {
       throw new TypeError("A valid chemistry card is required.");
     }
     validateVisualState(state);
     card.state = state;
+    card.feedbackTime = 0;
     return card;
   }
 
   function updateCardTransitions(cards, hoveredCardId, deltaTime) {
     if (!Array.isArray(cards)) throw new TypeError("Cards must be provided as an array.");
-    const blend = 1 - Math.exp(-Math.max(0, deltaTime) * 14);
+    const safeDeltaTime = Math.max(0, deltaTime);
+    const blend = 1 - Math.exp(-safeDeltaTime * 14);
     cards.forEach((card) => {
+      if (card.state === "correct" || card.state === "incorrect") {
+        card.feedbackTime = (card.feedbackTime || 0) + safeDeltaTime;
+        if (card.feedbackTime >= 0.65) {
+          card.state = card.state === "correct" ? "matched" : "selected";
+          card.feedbackTime = 0;
+        }
+      }
+
       const hoverTarget = card.state === "normal" && card.id === hoveredCardId ? 1 : 0;
       card.hoverProgress += (hoverTarget - card.hoverProgress) * blend;
       if (Math.abs(hoverTarget - card.hoverProgress) < 0.01) card.hoverProgress = hoverTarget;
@@ -314,6 +406,7 @@
     createSymbolCard,
     createElementCard,
     createPropertyCard,
+    validateMatch,
     setCardVisualState,
     updateCardTransitions,
     layoutCards,
