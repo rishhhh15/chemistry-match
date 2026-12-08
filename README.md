@@ -21,8 +21,9 @@ database, rejects duplicate or unavailable cards, and gives brief feedback.
 Correct pairs become matched and unavailable; incorrect pairs can be deselected
 and retried. Collision detection does not apply gameplay penalties.
 Level 1 Training presents three pairs with both match types, tracks completed
-pairs, and opens a completion screen when all three are correct. It has no time
-limit or moving blockers.
+pairs, and opens a completion screen when all three are correct. From there,
+players can continue directly to Level 2 or return to level selection. It has no
+time limit or moving blockers.
 Level 2 has a dedicated challenge board and matching-progress display, with
 two horizontally moving blockers on bounded tracks above the card grid.
 In Level 2, the cursor/touch interaction uses a 20-by-20 AABB and collision checks

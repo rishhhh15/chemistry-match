@@ -502,6 +502,12 @@
       drawText(selectedLevel === 1 ? "TRAINING COMPLETE" : "LEVEL COMPLETE", width / 2, height * 0.36, "700 27px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
       drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#65e2ca");
       drawText(`SCORE ${levelScores[selectedLevel]}  ·  All pairs complete!`, width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      if (selectedLevel === 1) {
+        drawButton("CONTINUE TO LEVEL 2", "continue-level-2", width / 2 - 110, height * 0.58, 220, 40, true);
+        drawButton("LEVEL MENU", "level-select", width / 2 - 84, height * 0.58 + 48, 168, 36, false);
+        drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.58 + 91, 168, 36, false);
+        return;
+      }
       drawButton("RETURN TO LEVEL MENU", "level-select", width / 2 - 110, height * 0.60, 220, 42, true);
       drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
       return;
@@ -603,8 +609,13 @@
       status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
     } else if (state === STATES.LEVEL_COMPLETE) {
       const level = LEVELS[selectedLevel];
-      canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Score ${levelScores[selectedLevel]}. Return to the level menu or main menu.`);
-      status.textContent = `Level ${level.number} ${level.name} complete. ${completedPairs} pairs matched. Score: ${levelScores[selectedLevel]}.`;
+      const completionActions = selectedLevel === 1
+        ? "Continue to Level 2, return to the level menu, or open the main menu."
+        : "Return to the level menu or open the main menu.";
+      canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Score ${levelScores[selectedLevel]}. ${completionActions}`);
+      status.textContent = selectedLevel === 1
+        ? `Level 1 training complete. ${completedPairs} pairs matched. Score: ${levelScores[1]}. Continue to Level 2 or return to the level menu.`
+        : `Level 2 challenge complete. ${completedPairs} pairs matched. Score: ${levelScores[2]}. Return to the level menu or main menu.`;
     } else if (selectedLevel === 2 && level2TimeRemaining === 0) {
       canvas.setAttribute("aria-label", `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score ${levelScores[2]}. Select Try Level 2 Again or Level Menu.`);
       status.textContent = `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score: ${levelScores[2]}.`;
@@ -656,6 +667,18 @@
       return transitionTo(STATES.LEVEL_SELECT);
     }
     return false;
+  }
+
+  function continueToLevel2() {
+    if (
+      state !== STATES.LEVEL_COMPLETE ||
+      selectedLevel !== 1 ||
+      completedPairs !== requiredPairCount
+    ) {
+      return false;
+    }
+    if (!returnToLevelSelect()) return false;
+    return selectLevel(2);
   }
 
   function selectLevel(levelNumber) {
@@ -765,6 +788,7 @@
     else if (action === "resume") resume();
     else if (action === "menu") returnToMenu();
     else if (action === "level-select") returnToLevelSelect();
+    else if (action === "continue-level-2") continueToLevel2();
     else if (action === "select-1") selectLevel(1);
     else if (action === "select-2") {
       if (state === STATES.GAME_OVER && selectedLevel === 2) {
