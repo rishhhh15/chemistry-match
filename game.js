@@ -87,6 +87,8 @@
   let elapsedTime = 0;
   let playingTime = 0;
   let blockerMotionTime = 0;
+  let playerPointerPosition = null;
+  let blockerCollisionDetected = false;
   let previousFrameTime = null;
   let frameCount = 0;
   let lastDeltaTime = 0;
@@ -107,7 +109,12 @@
   function update(deltaTime) {
     elapsedTime += deltaTime;
     if (state === STATES.PLAYING) playingTime += deltaTime;
-    if (state === STATES.PLAYING && selectedLevel === 2) blockerMotionTime += deltaTime;
+    if (state === STATES.PLAYING && selectedLevel === 2) {
+      blockerMotionTime += deltaTime;
+      blockerCollisionDetected = detectBlockerCollision();
+    } else {
+      blockerCollisionDetected = false;
+    }
     if (cardRenderer && previewCards.length > 0) {
       cardRenderer.updateCardTransitions(previewCards, hoveredCardId, deltaTime);
     }
@@ -127,6 +134,8 @@
     requiredPairCount = 0;
     completionPending = false;
     blockerMotionTime = 0;
+    playerPointerPosition = null;
+    blockerCollisionDetected = false;
     selectedCardIds = [];
     hoveredCardId = null;
     if (!elementDatabase || !cardRenderer) return;
@@ -310,6 +319,51 @@
         height: blockerHeight,
       };
     });
+  }
+
+  function getPlayerInteractionBounds() {
+    if (!playerPointerPosition) return null;
+    const canvasBounds = canvas.getBoundingClientRect();
+    const size = Math.min(20, canvasBounds.width, canvasBounds.height);
+    return {
+      x: Math.max(0, Math.min(canvasBounds.width - size, playerPointerPosition.x - size / 2)),
+      y: Math.max(0, Math.min(canvasBounds.height - size, playerPointerPosition.y - size / 2)),
+      width: size,
+      height: size,
+    };
+  }
+
+  function aabbIntersects(first, second) {
+    return (
+      first.x < second.x + second.width &&
+      first.x + first.width > second.x &&
+      first.y < second.y + second.height &&
+      first.y + first.height > second.y
+    );
+  }
+
+  function detectBlockerCollision() {
+    if (state !== STATES.PLAYING || selectedLevel !== 2) return false;
+    const playerBounds = getPlayerInteractionBounds();
+    if (!playerBounds) return false;
+    const canvasWidth = canvas.getBoundingClientRect().width;
+    return getLevel2BlockerBounds(canvasWidth, canvasWidth < 400)
+      .some((blockerBounds) => aabbIntersects(playerBounds, blockerBounds));
+  }
+
+  function updatePlayerInteractionPosition(x, y) {
+    if (state !== STATES.PLAYING || selectedLevel !== 2) {
+      playerPointerPosition = null;
+      blockerCollisionDetected = false;
+      return;
+    }
+    playerPointerPosition = { x, y };
+    blockerCollisionDetected = detectBlockerCollision();
+  }
+
+  function clearPlayerInteractionPosition() {
+    playerPointerPosition = null;
+    blockerCollisionDetected = false;
   }
 
   function drawLevel2Blockers(width, compact) {
@@ -662,6 +716,7 @@
     const bounds = canvas.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
+    updatePlayerInteractionPosition(x, y);
     const hit = hitAreas.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
     const cardHit = cardLayout.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
     hoveredAction = hit ? hit.action : null;
@@ -674,6 +729,7 @@
     const bounds = canvas.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
+    updatePlayerInteractionPosition(x, y);
     const hit = hitAreas.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
     if (hit) {
       event.preventDefault();
@@ -728,9 +784,14 @@
   canvas.addEventListener("pointerleave", () => {
     hoveredAction = null;
     hoveredCardId = null;
+    clearPlayerInteractionPosition();
     canvas.style.cursor = "default";
   });
   canvas.addEventListener("pointerdown", handlePointerDown);
+  canvas.addEventListener("pointerup", (event) => {
+    if (event.pointerType === "touch") clearPlayerInteractionPosition();
+  });
+  canvas.addEventListener("pointercancel", clearPlayerInteractionPosition);
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("resize", render);
   document.addEventListener("visibilitychange", () => {
@@ -756,6 +817,16 @@
     getState: () => state,
     getLevel: () => selectedLevel,
     getSelectedCardIds: () => selectedCardIds.slice(),
+    getPlayerInteractionBounds: () => {
+      if (state !== STATES.PLAYING || selectedLevel !== 2) return null;
+      const bounds = getPlayerInteractionBounds();
+      return bounds ? Object.freeze(bounds) : null;
+    },
+    isPlayerCollidingWithBlocker: () => (
+      state === STATES.PLAYING &&
+      selectedLevel === 2 &&
+      blockerCollisionDetected
+    ),
     getBlockerBounds: () => {
       if (state !== STATES.PLAYING || selectedLevel !== 2) return Object.freeze([]);
       const width = canvas.getBoundingClientRect().width;

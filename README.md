@@ -19,18 +19,21 @@ selected, correct, incorrect, and matched visual states. Its shared match
 validator checks symbol/name and name/property pairs against the element
 database, rejects duplicate or unavailable cards, and gives brief feedback.
 Correct pairs become matched and unavailable; incorrect pairs can be deselected
-and retried. Scoring, moving blockers, and collision mechanics are not implemented.
+and retried. Scoring and collision consequences are not implemented.
 Level 1 Training presents three pairs with both match types, tracks completed
 pairs, and opens a completion screen when all three are correct. It has no time
 limit or moving blockers.
 Level 2 has a dedicated challenge board and matching-progress display, with
 two horizontally moving blockers on bounded tracks above the card grid.
-`ChemistryMatchEngine.getBlockerBounds()` exposes their current bounds while
-Level 2 is playing. Timers, collisions, and penalties are not active.
+In Level 2, the cursor/touch interaction uses a 20-by-20 AABB and collision checks
+run against the blocker bounds each frame. `getBlockerBounds()`,
+`getPlayerInteractionBounds()`, and `isPlayerCollidingWithBlocker()` expose the
+current state. Detection has no penalty or gameplay effect; timers and scoring
+are not active.
 
 The engine currently provides menu, instructions, level selection, playing,
-paused, level-complete, and game-over states. Scoring, moving blockers,
-collision mechanics, and Level 2 challenge mechanics are not implemented yet.
+paused, level-complete, and game-over states. Timer and scoring mechanics,
+collision effects, and further Level 2 challenge mechanics are not implemented.
 
 ## Run locally
 
