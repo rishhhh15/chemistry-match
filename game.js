@@ -1,24 +1,32 @@
 (() => {
   const canvas = document.getElementById("game-canvas");
+  const hero = document.querySelector(".hero");
   const status = document.getElementById("interaction-status");
   const startButton = document.getElementById("start-button");
   const howToButton = document.getElementById("how-to-play-button");
   const dialog = document.getElementById("how-to-dialog");
   const closeButton = document.getElementById("close-dialog-button");
   const doneButton = document.getElementById("dialog-done-button");
+  const brandLink = document.querySelector(".brand");
   const trainingLevel = document.getElementById("training-level");
+  const challengeLevel = document.querySelector(".challenge-card");
+  const levelButtons = document.querySelectorAll(".level-select-button");
 
   if (
     !(canvas instanceof HTMLCanvasElement) ||
+    !(hero instanceof HTMLElement) ||
     !(status instanceof HTMLElement) ||
     !(startButton instanceof HTMLButtonElement) ||
     !(howToButton instanceof HTMLButtonElement) ||
     !(dialog instanceof HTMLDialogElement) ||
     !(closeButton instanceof HTMLButtonElement) ||
     !(doneButton instanceof HTMLButtonElement) ||
-    !(trainingLevel instanceof HTMLElement)
+    !(brandLink instanceof HTMLAnchorElement) ||
+    !(trainingLevel instanceof HTMLElement) ||
+    !(challengeLevel instanceof HTMLElement) ||
+    levelButtons.length !== 2
   ) {
-    console.error("Chemistry Match could not initialize its menu interface.");
+    console.error("Chemistry Match could not initialize its game interface.");
     return;
   }
 
@@ -28,6 +36,28 @@
     return;
   }
 
+  const STATES = Object.freeze({
+    MENU: "MENU",
+    INSTRUCTIONS: "INSTRUCTIONS",
+    LEVEL_SELECT: "LEVEL_SELECT",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    GAME_OVER: "GAME_OVER",
+  });
+  const LEVELS = Object.freeze({
+    1: Object.freeze({ number: 1, name: "TRAINING", description: "No time pressure" }),
+    2: Object.freeze({ number: 2, name: "CHALLENGE", description: "Timed challenge" }),
+  });
+  const TRANSITIONS = Object.freeze({
+    MENU: Object.freeze([STATES.INSTRUCTIONS, STATES.LEVEL_SELECT]),
+    INSTRUCTIONS: Object.freeze([STATES.MENU]),
+    LEVEL_SELECT: Object.freeze([STATES.MENU, STATES.PLAYING]),
+    PLAYING: Object.freeze([STATES.MENU, STATES.PAUSED, STATES.LEVEL_SELECT, STATES.LEVEL_COMPLETE, STATES.GAME_OVER]),
+    PAUSED: Object.freeze([STATES.MENU, STATES.PLAYING, STATES.LEVEL_SELECT]),
+    LEVEL_COMPLETE: Object.freeze([STATES.MENU, STATES.LEVEL_SELECT]),
+    GAME_OVER: Object.freeze([STATES.MENU, STATES.LEVEL_SELECT]),
+  });
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const particles = Array.from({ length: 28 }, (_, index) => ({
     x: ((index * 137 + 47) % 997) / 997,
@@ -35,42 +65,63 @@
     radius: 1 + (index % 3) * 0.6,
     phase: index * 0.71,
   }));
-  let animationFrame;
+  const hitAreas = [];
+  let state = STATES.MENU;
+  let selectedLevel = null;
+  let elapsedTime = 0;
+  let playingTime = 0;
+  let previousFrameTime = null;
+  let frameCount = 0;
+  let lastDeltaTime = 0;
+  let animationFrameId = null;
+  let hoveredAction = null;
 
-  function draw(time) {
+  function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     const pixelRatio = window.devicePixelRatio || 1;
     const width = Math.max(1, Math.round(bounds.width * pixelRatio));
     const height = Math.max(1, Math.round(bounds.height * pixelRatio));
-
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
     }
+  }
 
-    const drawWidth = bounds.width;
-    const drawHeight = bounds.height;
-    const motionTime = reduceMotion ? 0 : time / 1000;
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    context.clearRect(0, 0, drawWidth, drawHeight);
+  function update(deltaTime) {
+    elapsedTime += deltaTime;
+    if (state === STATES.PLAYING) playingTime += deltaTime;
+  }
 
-    const glow = context.createRadialGradient(drawWidth * 0.78, drawHeight * 0.45, 10, drawWidth * 0.78, drawHeight * 0.45, drawWidth * 0.46);
+  function roundedRectPath(x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + width, y, x + width, y + height, r);
+    context.arcTo(x + width, y + height, x, y + height, r);
+    context.arcTo(x, y + height, x, y, r);
+    context.arcTo(x, y, x + width, y, r);
+    context.closePath();
+  }
+
+  function drawMenuArtwork(width, height) {
+    const motionTime = reduceMotion ? 0 : elapsedTime;
+    const glow = context.createRadialGradient(width * 0.78, height * 0.45, 10, width * 0.78, height * 0.45, width * 0.46);
     glow.addColorStop(0, "rgba(57, 134, 116, 0.23)");
     glow.addColorStop(1, "rgba(16, 34, 39, 0)");
     context.fillStyle = glow;
-    context.fillRect(0, 0, drawWidth, drawHeight);
+    context.fillRect(0, 0, width, height);
 
     context.save();
     context.strokeStyle = "rgba(146, 214, 190, 0.10)";
     context.lineWidth = 1;
     const nodes = [
-      [drawWidth * 0.67, drawHeight * 0.30],
-      [drawWidth * 0.78, drawHeight * 0.20],
-      [drawWidth * 0.88, drawHeight * 0.31],
-      [drawWidth * 0.80, drawHeight * 0.48],
-      [drawWidth * 0.68, drawHeight * 0.63],
-      [drawWidth * 0.91, drawHeight * 0.67],
-      [drawWidth * 0.77, drawHeight * 0.79],
+      [width * 0.67, height * 0.30],
+      [width * 0.78, height * 0.20],
+      [width * 0.88, height * 0.31],
+      [width * 0.80, height * 0.48],
+      [width * 0.68, height * 0.63],
+      [width * 0.91, height * 0.67],
+      [width * 0.77, height * 0.79],
     ];
     [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [3, 5], [4, 6], [5, 6]].forEach(([from, to]) => {
       context.beginPath();
@@ -94,46 +145,368 @@
     particles.forEach((particle) => {
       const drift = reduceMotion ? 0 : Math.sin(motionTime * 0.5 + particle.phase) * 4;
       context.beginPath();
-      context.arc(particle.x * drawWidth, particle.y * drawHeight + drift, particle.radius, 0, Math.PI * 2);
+      context.arc(particle.x * width, particle.y * height + drift, particle.radius, 0, Math.PI * 2);
       context.fillStyle = "rgba(195, 228, 213, 0.22)";
       context.fill();
     });
-
-    if (!reduceMotion) animationFrame = window.requestAnimationFrame(draw);
   }
 
-  function openHowTo() {
-    if (typeof dialog.showModal === "function") {
-      dialog.showModal();
+  function drawBackground(width, height) {
+    const background = context.createLinearGradient(0, 0, width, height);
+    background.addColorStop(0, "#173d45");
+    background.addColorStop(1, "#102a32");
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+    drawMenuArtwork(width, height);
+  }
+
+  function drawText(text, x, y, font, color, align) {
+    context.font = font;
+    context.fillStyle = color;
+    context.textAlign = align || "center";
+    context.textBaseline = "middle";
+    context.fillText(text, x, y);
+  }
+
+  function drawButton(label, action, x, y, width, height, primary) {
+    const hovered = hoveredAction === action;
+    roundedRectPath(x, y, width, height, 8);
+    context.fillStyle = primary
+      ? hovered ? "#d3f69a" : "#c6ed82"
+      : hovered ? "rgba(101, 226, 202, 0.15)" : "rgba(255, 255, 255, 0.05)";
+    context.fill();
+    context.strokeStyle = primary ? "rgba(198, 237, 130, 0.8)" : "rgba(101, 226, 202, 0.38)";
+    context.lineWidth = 1;
+    context.stroke();
+    drawText(label, x + width / 2, y + height / 2, "600 12px 'DM Sans', 'Segoe UI', sans-serif", primary ? "#102122" : "#eaf2ed");
+    hitAreas.push({ action, x, y, width, height });
+  }
+
+  function drawLevelSelect(width, height) {
+    drawBackground(width, height);
+    drawText("GAME G0391  /  LEVEL SELECT", 24, 28, "11px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
+    drawText("Choose your level", width / 2, height * 0.28, "600 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
+    drawText("Exactly two ways to explore chemistry.", width / 2, height * 0.36, "13px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+
+    const gap = 12;
+    const sidePadding = Math.min(28, width * 0.07);
+    const cardWidth = Math.min(220, (width - sidePadding * 2 - gap) / 2);
+    const cardHeight = 126;
+    const startX = (width - cardWidth * 2 - gap) / 2;
+    const y = height * 0.43;
+
+    [
+      { number: 1, name: "TRAINING", detail: "No time pressure", accent: "#65e2ca" },
+      { number: 2, name: "CHALLENGE", detail: "Timed challenge", accent: "#c6ed82" },
+    ].forEach((level, index) => {
+      const x = startX + index * (cardWidth + gap);
+      roundedRectPath(x, y, cardWidth, cardHeight, 12);
+      context.fillStyle = "rgba(24, 42, 48, 0.94)";
+      context.fill();
+      context.strokeStyle = `${level.accent}55`;
+      context.lineWidth = 1;
+      context.stroke();
+      drawText(`LEVEL ${level.number}`, x + 14, y + 22, "10px 'DM Mono', Consolas, monospace", level.accent, "left");
+      drawText(level.name, x + cardWidth / 2, y + 54, `${width < 400 ? "13px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+      drawText(level.detail, x + cardWidth / 2, y + 77, "10px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawButton("SELECT  →", `select-${level.number}`, x + 10, y + 91, cardWidth - 20, 27, false);
+    });
+
+    drawText("No matching gameplay is active in this phase.", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
+    drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
+  }
+
+  function drawGameState(width, height) {
+    drawBackground(width, height);
+    const level = LEVELS[selectedLevel];
+    drawText(`LEVEL ${level.number}  /  ${level.name}`, 24, 26, "11px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
+
+    if (state === STATES.PLAYING) {
+      drawButton("PAUSE Ⅱ", "pause", width - 104, 13, 80, 34, false);
+      drawText("ENGINE READY", width / 2, height * 0.40, "700 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
+      drawText("Your level is selected.", width / 2, height * 0.50, "600 16px 'DM Sans', 'Segoe UI', sans-serif", "#c6ed82");
+      drawText("Canvas game states are ready for future matching gameplay.", width / 2, height * 0.57, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawText("SPACE OR ESC  ·  PAUSE", width / 2, height - 26, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
+      drawButton("LEVEL SELECT", "level-select", 24, height - 58, 126, 36, false);
+      return;
+    }
+
+    if (state === STATES.PAUSED) {
+      context.fillStyle = "rgba(8, 18, 22, 0.72)";
+      context.fillRect(0, 0, width, height);
+      drawText("PAUSED", width / 2, height * 0.39, "700 32px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
+      drawText("Take a breath. Your progress is safe.", width / 2, height * 0.48, "13px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawButton("RESUME", "resume", width / 2 - 84, height * 0.56, 168, 42, true);
+      drawButton("LEVEL SELECT", "level-select", width / 2 - 84, height * 0.56 + 54, 168, 38, false);
+      return;
+    }
+
+    const isComplete = state === STATES.LEVEL_COMPLETE;
+    drawText(isComplete ? "LEVEL COMPLETE" : "GAME OVER", width / 2, height * 0.40, "700 29px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
+    drawText("This engine state is ready for a later gameplay phase.", width / 2, height * 0.50, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+    drawButton("LEVEL SELECT", "level-select", width / 2 - 84, height * 0.58, 168, 40, true);
+    drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.58 + 52, 168, 38, false);
+  }
+
+  function render() {
+    resizeCanvas();
+    const bounds = canvas.getBoundingClientRect();
+    const pixelRatio = window.devicePixelRatio || 1;
+    const width = bounds.width;
+    const height = bounds.height;
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    hitAreas.length = 0;
+
+    if (state === STATES.MENU || state === STATES.INSTRUCTIONS) {
+      drawBackground(width, height);
+    } else if (state === STATES.LEVEL_SELECT) {
+      drawLevelSelect(width, height);
     } else {
-      status.textContent = "How to Play: Match an element symbol with its name or property. Begin with Training, then try the timed Challenge.";
+      drawGameState(width, height);
     }
   }
 
+  function frame(timestamp) {
+    animationFrameId = null;
+    const deltaTime = previousFrameTime === null ? 0 : Math.min(Math.max((timestamp - previousFrameTime) / 1000, 0), 0.05);
+    previousFrameTime = timestamp;
+    lastDeltaTime = deltaTime;
+    frameCount += 1;
+    update(deltaTime);
+    render();
+    requestNextFrame();
+  }
+
+  function requestNextFrame() {
+    if (animationFrameId === null) animationFrameId = window.requestAnimationFrame(frame);
+  }
+
+  function transitionTo(nextState) {
+    if (!Object.values(STATES).includes(nextState)) return false;
+    if (nextState === state) return true;
+    const levelRequired = [STATES.PLAYING, STATES.PAUSED, STATES.LEVEL_COMPLETE, STATES.GAME_OVER].includes(nextState);
+    if (levelRequired && selectedLevel === null) {
+      console.warn(`Chemistry Match cannot enter ${nextState} without a selected level.`);
+      return false;
+    }
+    if (!TRANSITIONS[state].includes(nextState)) {
+      console.warn(`Chemistry Match cannot transition from ${state} to ${nextState}.`);
+      return false;
+    }
+
+    state = nextState;
+    const inEngine = ![STATES.MENU, STATES.INSTRUCTIONS].includes(state);
+    hero.classList.toggle("is-engine-active", inEngine);
+    canvas.setAttribute("aria-hidden", String(!inEngine));
+    canvas.tabIndex = inEngine ? 0 : -1;
+
+    if (state === STATES.MENU) {
+      canvas.setAttribute("aria-label", "Chemistry Match animated canvas");
+      status.textContent = "Main menu. Select Start Game or How to Play.";
+    } else if (state === STATES.INSTRUCTIONS) {
+      status.textContent = "How to Play instructions are open.";
+    } else if (state === STATES.LEVEL_SELECT) {
+      canvas.setAttribute("aria-label", "Level selection. Select Level 1 Training or Level 2 Challenge, or use the level buttons below.");
+      status.textContent = "Select Level 1 Training or Level 2 Challenge. Matching gameplay is not implemented yet.";
+    } else if (state === STATES.PLAYING) {
+      const level = LEVELS[selectedLevel];
+      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Canvas engine ready. Press Space or Escape to pause.`);
+      status.textContent = `Level ${level.number}, ${level.name} selected. The Canvas engine is ready; matching gameplay comes in a future phase.`;
+    } else if (state === STATES.PAUSED) {
+      canvas.setAttribute("aria-label", "Game paused. Press Space or Escape, or select Resume.");
+      status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
+    } else if (state === STATES.LEVEL_COMPLETE) {
+      status.textContent = "Level complete state. Completion gameplay is not implemented yet.";
+    } else {
+      status.textContent = "Game over state. Game over logic is not implemented yet.";
+    }
+    render();
+    return true;
+  }
+
+  function returnToMenu() {
+    if (dialog.open) dialog.close();
+    if (state !== STATES.MENU && !transitionTo(STATES.MENU)) return false;
+    selectedLevel = null;
+    trainingLevel.classList.remove("is-selected");
+    challengeLevel.classList.remove("is-selected");
+    startButton.focus();
+    return true;
+  }
+
+  function returnToLevelSelect() {
+    if (state === STATES.PLAYING || state === STATES.PAUSED) {
+      selectedLevel = null;
+      return transitionTo(STATES.LEVEL_SELECT);
+    }
+    if (state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
+      selectedLevel = null;
+      return transitionTo(STATES.LEVEL_SELECT);
+    }
+    return false;
+  }
+
+  function selectLevel(levelNumber) {
+    const level = LEVELS[levelNumber];
+    if (!level) return false;
+    if (state === STATES.MENU && !transitionTo(STATES.LEVEL_SELECT)) return false;
+    if (state !== STATES.LEVEL_SELECT) return false;
+
+    selectedLevel = level.number;
+    trainingLevel.classList.toggle("is-selected", level.number === 1);
+    challengeLevel.classList.toggle("is-selected", level.number === 2);
+    const changed = transitionTo(STATES.PLAYING);
+    if (changed) canvas.focus({ preventScroll: true });
+    return changed;
+  }
+
+  function pause() {
+    return state === STATES.PLAYING && transitionTo(STATES.PAUSED);
+  }
+
+  function resume() {
+    return state === STATES.PAUSED && transitionTo(STATES.PLAYING);
+  }
+
+  function handleCanvasAction(action) {
+    if (action === "pause") pause();
+    else if (action === "resume") resume();
+    else if (action === "menu") returnToMenu();
+    else if (action === "level-select") returnToLevelSelect();
+    else if (action === "select-1") selectLevel(1);
+    else if (action === "select-2") selectLevel(2);
+  }
+
+  function handleKeyDown(event) {
+    if (dialog.open) return;
+    if (state === STATES.LEVEL_SELECT && event.target === canvas) {
+      if (event.key === "1") {
+        event.preventDefault();
+        selectLevel(1);
+      } else if (event.key === "2") {
+        event.preventDefault();
+        selectLevel(2);
+      }
+    }
+
+    const isPauseKey = event.code === "Space" || event.key === "Escape";
+    if (isPauseKey && (state === STATES.PLAYING || state === STATES.PAUSED)) {
+      event.preventDefault();
+      if (state === STATES.PLAYING) pause();
+      else resume();
+    } else if (event.key.toLowerCase() === "m" && (state === STATES.PLAYING || state === STATES.PAUSED)) {
+      event.preventDefault();
+      returnToLevelSelect();
+    } else if (event.key === "Escape" && state === STATES.LEVEL_SELECT) {
+      event.preventDefault();
+      returnToMenu();
+    }
+  }
+
+  function handlePointerMove(event) {
+    if (!hero.classList.contains("is-engine-active")) return;
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const hit = hitAreas.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+    hoveredAction = hit ? hit.action : null;
+    canvas.style.cursor = hit ? "pointer" : "default";
+  }
+
+  function handlePointerDown(event) {
+    if (!hero.classList.contains("is-engine-active")) return;
+    const bounds = canvas.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    const hit = hitAreas.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+    if (!hit) return;
+    event.preventDefault();
+    handleCanvasAction(hit.action);
+  }
+
+  function openHowTo() {
+    if (state !== STATES.MENU) return;
+    if (typeof dialog.showModal !== "function") {
+      status.textContent = "How to Play is unavailable in this browser.";
+      console.error("Chemistry Match requires the browser dialog API for How to Play.");
+      return;
+    }
+    dialog.showModal();
+    transitionTo(STATES.INSTRUCTIONS);
+  }
+
   function closeHowTo() {
-    dialog.close();
+    if (dialog.open) dialog.close();
     howToButton.focus();
   }
 
   startButton.addEventListener("click", () => {
-    trainingLevel.classList.add("is-selected");
-    status.textContent = "Training is selected. Playable matching is planned for a future phase.";
-    trainingLevel.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-    trainingLevel.focus({ preventScroll: true });
+    if (transitionTo(STATES.LEVEL_SELECT)) canvas.focus({ preventScroll: true });
   });
-
   howToButton.addEventListener("click", openHowTo);
   closeButton.addEventListener("click", closeHowTo);
   doneButton.addEventListener("click", closeHowTo);
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) closeHowTo();
   });
-
-  draw(0);
-  window.addEventListener("resize", () => {
-    if (reduceMotion) draw(0);
+  dialog.addEventListener("close", () => {
+    if (state === STATES.INSTRUCTIONS) transitionTo(STATES.MENU);
+  });
+  brandLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    if (state !== STATES.MENU && state !== STATES.INSTRUCTIONS) returnToMenu();
+    else window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  });
+  levelButtons.forEach((button) => {
+    button.addEventListener("click", () => selectLevel(Number(button.dataset.level)));
+  });
+  canvas.addEventListener("pointermove", handlePointerMove);
+  canvas.addEventListener("pointerleave", () => {
+    hoveredAction = null;
+    canvas.style.cursor = "default";
+  });
+  canvas.addEventListener("pointerdown", handlePointerDown);
+  window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("resize", render);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") previousFrameTime = null;
   });
   window.addEventListener("pagehide", () => {
-    if (animationFrame) window.cancelAnimationFrame(animationFrame);
-  }, { once: true });
+    if (animationFrameId !== null) {
+      window.cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      previousFrameTime = null;
+      requestNextFrame();
+    }
+  });
+
+  window.ChemistryMatchEngine = Object.freeze({
+    states: STATES,
+    getState: () => state,
+    getLevel: () => selectedLevel,
+    transitionTo,
+    selectLevel,
+    pause,
+    resume,
+    returnToMenu,
+    getMetrics: () => Object.freeze({
+      frameCount,
+      elapsedTime,
+      playingTime,
+      lastDeltaTime,
+      animationLoopActive: animationFrameId !== null,
+      canvasWidth: canvas.width,
+      canvasHeight: canvas.height,
+    }),
+  });
+
+  resizeCanvas();
+  status.textContent = "Main menu. Select Start Game or How to Play.";
+  render();
+  requestNextFrame();
 })();

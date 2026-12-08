@@ -20,7 +20,14 @@
       </header>
 
       <section class="hero" aria-labelledby="game-title">
-        <canvas id="game-canvas" width="960" height="540" aria-hidden="true">
+        <canvas
+          id="game-canvas"
+          width="960"
+          height="540"
+          aria-hidden="true"
+          tabindex="-1"
+          aria-label="Chemistry Match animated canvas"
+        >
           Your browser does not support the HTML canvas.
         </canvas>
         <div class="hero-shade" aria-hidden="true"></div>
@@ -65,7 +72,10 @@
             </div>
             <h3>TRAINING</h3>
             <p>Match element symbols and properties without time pressure.</p>
-            <div class="level-card-bottom"><span>Learn the basics</span><span class="level-arrow" aria-hidden="true">↗</span></div>
+            <div class="level-card-bottom">
+              <span>Learn the basics</span>
+              <button class="level-select-button" type="button" data-level="1" aria-label="Select Level 1, Training">Select <span aria-hidden="true">↗</span></button>
+            </div>
           </article>
 
           <article class="level-card challenge-card">
@@ -80,7 +90,10 @@
             </div>
             <h3>CHALLENGE</h3>
             <p>Match elements while avoiding moving blockers under time pressure.</p>
-            <div class="level-card-bottom"><span>Test your knowledge</span><span class="level-arrow" aria-hidden="true">↗</span></div>
+            <div class="level-card-bottom">
+              <span>Test your knowledge</span>
+              <button class="level-select-button" type="button" data-level="2" aria-label="Select Level 2, Challenge">Select <span aria-hidden="true">↗</span></button>
+            </div>
           </article>
         </div>
         <p class="levels-note"><span aria-hidden="true">✦</span> Pick your level when you're ready to explore.</p>

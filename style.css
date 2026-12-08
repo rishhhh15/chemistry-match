@@ -58,6 +58,10 @@ button:focus-visible, a:focus-visible, article:focus-visible {
   box-shadow: 0 22px 70px rgb(0 0 0 / 18%);
 }
 #game-canvas { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; }
+.hero.is-engine-active #game-canvas { z-index: 0; pointer-events: auto; touch-action: manipulation; }
+.hero.is-engine-active .hero-content, .hero.is-engine-active .hero-index { display: none; }
+.hero.is-engine-active .hero-shade { background: linear-gradient(135deg, rgb(15 31 37 / 88%), rgb(15 31 37 / 72%)); }
+#game-canvas:focus-visible { outline: 2px solid var(--lime); outline-offset: -5px; }
 .hero-shade {
   position: absolute; z-index: -1; inset: 0;
   background: linear-gradient(90deg, rgb(15 31 37 / 98%) 0%, rgb(15 31 37 / 87%) 41%, rgb(15 31 37 / 24%) 100%);
@@ -97,7 +101,7 @@ h1 span { color: var(--lime); }
 .level-card:hover { transform: translateY(-4px); border-color: rgb(101 226 202 / 40%); background: linear-gradient(135deg, #203b3e, #1a2c34); }
 .level-card::after { position: absolute; top: -70px; right: -40px; width: 180px; height: 180px; border: 1px solid rgb(101 226 202 / 6%); border-radius: 50%; content: ""; pointer-events: none; }
 .challenge-card::after { border-color: rgb(191 156 255 / 8%); }
-.training-card.is-selected { border-color: var(--lime); box-shadow: 0 0 0 1px rgb(198 237 130 / 20%), 0 0 32px rgb(198 237 130 / 8%); }
+.level-card.is-selected { border-color: var(--lime); box-shadow: 0 0 0 1px rgb(198 237 130 / 20%), 0 0 32px rgb(198 237 130 / 8%); }
 .level-card-top, .level-card-bottom { display: flex; align-items: center; justify-content: space-between; }
 .level-number { color: #b7c5be; font-size: 0.63rem; letter-spacing: 0.12em; }
 .level-badge { border: 1px solid rgb(198 237 130 / 24%); border-radius: 99px; padding: 0.34rem 0.52rem; color: var(--lime); font-size: 0.57rem; letter-spacing: 0.06em; }
@@ -115,8 +119,9 @@ h1 span { color: var(--lime); }
 .level-card h3 { margin: 0.55rem 0 0.35rem; font: 700 1rem var(--display); letter-spacing: 0.04em; }
 .level-card > p { max-width: 410px; min-height: 2.6em; margin: 0; color: var(--muted); font-size: 0.81rem; line-height: 1.55; }
 .level-card-bottom { margin-top: 1rem; padding-top: 0.85rem; border-top: 1px solid var(--line); color: #80928c; font: 0.63rem var(--mono); }
-.level-arrow { color: var(--teal); font-size: 1rem; transition: transform 180ms ease; }
-.level-card:hover .level-arrow { transform: translate(2px, -2px); }
+.level-select-button { display: inline-flex; align-items: center; gap: 0.45rem; border: 0; padding: 0.2rem 0; color: var(--teal); background: transparent; cursor: pointer; font: 500 0.63rem var(--mono); transition: color 160ms ease, transform 160ms ease; }
+.level-select-button:hover { color: var(--lime); transform: translateX(2px); }
+.level-select-button:active { transform: scale(0.97); }
 .levels-note { margin: 1.25rem 0 0; color: #899a94; font: 0.65rem var(--mono); letter-spacing: 0.03em; }
 .levels-note span { margin-right: 0.35rem; color: var(--lime); }
 .site-footer { display: flex; justify-content: space-between; gap: 1rem; padding: 1.2rem 0 1.5rem; border-top: 1px solid var(--line); color: #768781; font-size: 0.58rem; letter-spacing: 0.08em; }
