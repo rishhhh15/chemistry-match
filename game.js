@@ -116,9 +116,9 @@
 
     const elements = elementDatabase.getRandomElements(3);
     elements.forEach((element, index) => {
-      const symbolState = index === 1 ? "matched" : "normal";
-      previewCards.push(cardRenderer.createSymbolCard(element, symbolState));
-      previewCards.push(cardRenderer.createPropertyCard(element, 0));
+      const cardState = index === 1 ? "matched" : "normal";
+      previewCards.push(cardRenderer.createSymbolCard(element, cardState));
+      previewCards.push(cardRenderer.createElementCard(element, cardState));
     });
   }
 
@@ -248,12 +248,12 @@
 
   function drawCardPreview(width, height) {
     const compact = width < 400;
-    drawText("SELECT UP TO TWO CARDS", width / 2, 53, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText("MATCH EACH ELEMENT NAME WITH ITS SYMBOL", width / 2, 53, `${compact ? "11px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText(
-      "Selection only — matches are not checked yet.",
+      "Select two cards to check your match. Deselect a pair to retry.",
       width / 2,
       75,
-      `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
+      `${compact ? "7px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
       "#a9bbb4"
     );
 
@@ -360,11 +360,11 @@
       status.textContent = "How to Play instructions are open.";
     } else if (state === STATES.LEVEL_SELECT) {
       canvas.setAttribute("aria-label", "Level selection. Select Level 1 Training or Level 2 Challenge, or use the level buttons below.");
-      status.textContent = "Select Level 1 Training or Level 2 Challenge. Matching gameplay is not implemented yet.";
+      status.textContent = "Select Level 1 Training or Level 2 Challenge.";
     } else if (state === STATES.PLAYING) {
       const level = LEVELS[selectedLevel];
-      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Canvas card design preview with symbol and property cards. Matching is not active. Press Space or Escape to pause.`);
-      status.textContent = `Level ${level.number}, ${level.name} selected. Symbol and property cards are shown as a visual preview; matching is not active.`;
+      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Match each element name with its symbol. Press Space or Escape to pause.`);
+      status.textContent = `Level ${level.number}, ${level.name} selected. Match each element name with its symbol.`;
     } else if (state === STATES.PAUSED) {
       canvas.setAttribute("aria-label", "Game paused. Press Space or Escape, or select Resume.");
       status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
@@ -430,9 +430,17 @@
 
     const selectedIndex = selectedCardIds.indexOf(cardId);
     if (selectedIndex !== -1) {
+      const wasIncorrect = card.state === "incorrect";
       selectedCardIds.splice(selectedIndex, 1);
       cardRenderer.setCardVisualState(card, "normal");
-      status.textContent = `Card deselected. ${selectedCardIds.length} of 2 cards selected.`;
+      selectedCardIds.forEach((selectedId) => {
+        const remainingCard = previewCards.find((previewCard) => previewCard.id === selectedId);
+        if (remainingCard) cardRenderer.setCardVisualState(remainingCard, "selected");
+      });
+      const remainingCount = selectedCardIds.length;
+      status.textContent = wasIncorrect
+        ? `Incorrect pair cleared. ${remainingCount} ${remainingCount === 1 ? "card remains" : "cards remain"} selected; choose a replacement or deselect the other card.`
+        : `Card deselected. ${remainingCount} of 2 cards selected.`;
       render();
       return true;
     }
@@ -448,9 +456,39 @@
 
     selectedCardIds.push(cardId);
     cardRenderer.setCardVisualState(card, "selected");
-    status.textContent = selectedCardIds.length === 2
-      ? "Two cards selected. Matching is not checked yet."
-      : "One of two cards selected. Select another card or select this card again to deselect.";
+    if (selectedCardIds.length === 2) {
+      const firstCard = previewCards.find((previewCard) => previewCard.id === selectedCardIds[0]);
+      const secondCard = previewCards.find((previewCard) => previewCard.id === selectedCardIds[1]);
+      const symbolCard = firstCard.type === "symbol" ? firstCard : secondCard;
+      const elementCard = firstCard.type === "element" ? firstCard : secondCard;
+      const databaseElement = symbolCard.type === "symbol"
+        ? elementDatabase.getElementByAtomicNumber(symbolCard.atomicNumber)
+        : null;
+      const isMatch = Boolean(
+        databaseElement &&
+        symbolCard.type === "symbol" &&
+        elementCard.type === "element" &&
+        databaseElement.atomicNumber === elementCard.atomicNumber &&
+        databaseElement.symbol === symbolCard.symbol &&
+        databaseElement.name === elementCard.name
+      );
+
+      if (isMatch) {
+        [firstCard, secondCard].forEach((matchedCard) => {
+          matchedCard.available = false;
+          cardRenderer.setCardVisualState(matchedCard, "matched");
+        });
+        selectedCardIds = [];
+        status.textContent = `Correct match! ${databaseElement.name} and ${databaseElement.symbol} belong together.`;
+      } else {
+        [firstCard, secondCard].forEach((incorrectCard) => {
+          cardRenderer.setCardVisualState(incorrectCard, "incorrect");
+        });
+        status.textContent = "Not a match. Both cards are highlighted; deselect either one to retry.";
+      }
+    } else {
+      status.textContent = "One of two cards selected. Select another card or select this card again to deselect.";
+    }
     render();
     return true;
   }

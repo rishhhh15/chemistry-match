@@ -5,15 +5,17 @@
     return;
   }
 
-  const VISUAL_STATES = Object.freeze(["normal", "hovered", "selected", "matched"]);
+  const VISUAL_STATES = Object.freeze(["normal", "hovered", "selected", "matched", "incorrect"]);
   const STYLES = Object.freeze({
     normal: Object.freeze({ accent: "#65e2ca", fill: "#172d36", border: "rgba(141, 202, 189, 0.30)", glow: "rgba(101, 226, 202, 0.14)" }),
     hovered: Object.freeze({ accent: "#c6ed82", fill: "#203b3d", border: "rgba(198, 237, 130, 0.86)", glow: "rgba(198, 237, 130, 0.34)" }),
     selected: Object.freeze({ accent: "#c6ed82", fill: "#263c39", border: "rgba(198, 237, 130, 0.95)", glow: "rgba(198, 237, 130, 0.28)" }),
     matched: Object.freeze({ accent: "#65e2ca", fill: "#1d3938", border: "rgba(101, 226, 202, 0.88)", glow: "rgba(101, 226, 202, 0.25)" }),
+    incorrect: Object.freeze({ accent: "#ffad91", fill: "#3d2c2d", border: "rgba(255, 173, 145, 0.92)", glow: "rgba(255, 125, 111, 0.30)" }),
   });
   const TYPE_LABELS = Object.freeze({
     symbol: "SYMBOL",
+    element: "ELEMENT",
     property: "PROPERTY",
   });
 
@@ -50,6 +52,21 @@
     };
   }
 
+  function createElementCard(element, state = "normal") {
+    if (!isElement(element)) throw new TypeError("A valid chemical element is required for an element card.");
+    validateVisualState(state);
+    return {
+      id: `element-${element.atomicNumber}`,
+      type: "element",
+      name: element.name,
+      atomicNumber: element.atomicNumber,
+      available: state !== "matched",
+      state,
+      hoverProgress: state === "hovered" ? 1 : 0,
+      selectionProgress: state === "selected" ? 1 : 0,
+    };
+  }
+
   function createPropertyCard(element, propertyIndex = 0, state = "normal") {
     if (!isElement(element)) throw new TypeError("A valid chemical element is required for a property card.");
     validateVisualState(state);
@@ -71,7 +88,7 @@
   }
 
   function setCardVisualState(card, state) {
-    if (!card || (card.type !== "symbol" && card.type !== "property")) {
+    if (!card || (card.type !== "symbol" && card.type !== "element" && card.type !== "property")) {
       throw new TypeError("A valid chemistry card is required.");
     }
     validateVisualState(state);
@@ -163,6 +180,22 @@
     drawText(context, String(card.atomicNumber), base.x + base.width - 12, base.y + 35, "10px 'DM Mono', Consolas, monospace", "#a9bbb4", "right");
     drawText(context, card.symbol, base.x + base.width / 2, base.y + base.height * 0.54, `600 ${symbolFontSize}px 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText(context, card.name, base.x + base.width / 2, base.y + base.height - 17, `600 ${nameFontSize}px 'DM Sans', 'Segoe UI', sans-serif`, base.style.accent);
+    context.restore();
+  }
+
+  function renderElementCard(context, card, rect, options = {}) {
+    if (!card || card.type !== "element") throw new TypeError("An element card is required.");
+    const visualState = options.visualState || card.state;
+    validateVisualState(visualState);
+    const base = drawCardBase(context, card, rect, visualState);
+    const fontSize = Math.max(12, Math.min(22, rect.width * 0.16));
+    const lineHeight = fontSize * 1.25;
+    context.font = `600 ${fontSize}px 'DM Sans', 'Segoe UI', sans-serif`;
+    const lines = wrapText(context, card.name, rect.width - 24, 2);
+    const firstLineY = base.y + base.height * 0.54 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((line, index) => {
+      drawText(context, line, base.x + base.width / 2, firstLineY + index * lineHeight, context.font, "#f0f3ef");
+    });
     context.restore();
   }
 
@@ -267,6 +300,7 @@
             : "normal"
         : card.state;
       if (card.type === "symbol") renderSymbolCard(context, card, rect, { visualState });
+      else if (card.type === "element") renderElementCard(context, card, rect, { visualState });
       else if (card.type === "property") renderPropertyCard(context, card, rect, { visualState });
       else throw new TypeError(`Unknown chemistry card type: ${card.type}`);
     });
@@ -276,11 +310,13 @@
   window.ChemistryMatchCards = Object.freeze({
     visualStates: VISUAL_STATES,
     createSymbolCard,
+    createElementCard,
     createPropertyCard,
     setCardVisualState,
     updateCardTransitions,
     layoutCards,
     renderSymbolCard,
+    renderElementCard,
     renderPropertyCard,
     renderCards,
   });

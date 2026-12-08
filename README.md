@@ -12,16 +12,18 @@ Use `ChemistryElements.getElementByAtomicNumber(number)`,
 are expressed in unified atomic mass units (`u`); random selections are made
 without replacement.
 
-The standalone `cards.js` module creates and renders element-symbol and
-element-property cards from the database. Its Canvas layout responds to card
-count and available size, and supports normal, hovered, selected, and matched
-visual states. The PLAYING screen accepts pointer selection of up to two
-available cards, and clicking a selected card again deselects it. This phase
-does not validate matches or award scores.
+The standalone `cards.js` module creates and renders element-symbol,
+element-name, and element-property cards from the database. Its Canvas layout
+responds to card count and available size, and supports normal, hovered,
+selected, incorrect, and matched visual states. The PLAYING screen validates
+symbol/name pairs against the element database: correct pairs become matched
+and unavailable, while incorrect pairs can be deselected and retried. Property
+matching, scoring, moving blockers, and collision mechanics are not implemented.
 
 The engine currently provides menu, instructions, level selection, playing,
-paused, level-complete, and game-over states. Chemistry matching, scoring,
-moving blockers, and collision mechanics are not implemented yet.
+paused, level-complete, and game-over states. Property matching, scoring,
+moving blockers, collision mechanics, and level progression are not implemented
+yet.
 
 ## Run locally
 
@@ -30,5 +32,5 @@ development server are required.
 
 The Canvas scales its backing resolution for the available size and device
 pixel ratio. Start Game opens the two-level selector. Select a level to enter
-the engine preview; use Space or Escape to pause/resume and M to return to
-level selection. Canvas buttons also support pointer input.
+the symbol/name matching screen; use Space or Escape to pause/resume and M to
+return to level selection. Canvas buttons also support pointer input.
