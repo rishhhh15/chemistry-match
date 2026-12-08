@@ -3,32 +3,109 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f2f7f6">
-    <title>Chemistry Match</title>
+    <meta name="theme-color" content="#101a22">
+    <meta name="description" content="Chemistry Match — learn chemistry through matching.">
+    <title>Chemistry Match — Learn Chemistry Through Matching</title>
     <link rel="stylesheet" href="style.css">
     <script src="game.js" defer></script>
   </head>
   <body>
     <main class="game-shell">
-      <header class="game-heading">
-        <p class="eyebrow">A learning game</p>
-        <h1>Chemistry Match</h1>
+      <header class="site-header">
+        <a class="brand" href="#" aria-label="Chemistry Match home">
+          <span class="brand-mark" aria-hidden="true">C<span>+</span></span>
+          <span class="brand-name">CHEMISTRY<span>MATCH</span></span>
+        </a>
+        <span class="game-id"><span class="status-dot" aria-hidden="true"></span> GAME G0391</span>
       </header>
 
-      <section class="game-frame" aria-label="Game screen">
-        <canvas
-          id="game-canvas"
-          width="960"
-          height="540"
-          role="img"
-          aria-label="Chemistry Match game screen. The game is being prepared."
-        >
+      <section class="hero" aria-labelledby="game-title">
+        <canvas id="game-canvas" width="960" height="540" aria-hidden="true">
           Your browser does not support the HTML canvas.
         </canvas>
+        <div class="hero-shade" aria-hidden="true"></div>
+        <div class="hero-content">
+          <p class="eyebrow"><span class="eyebrow-line"></span> THE ELEMENTS ARE IN YOUR HANDS</p>
+          <h1 id="game-title">CHEMISTRY<br><span>MATCH</span></h1>
+          <p class="hero-subtitle">Learn Chemistry Through Matching</p>
+          <p class="hero-description">Make connections, discover the elements, and give your chemistry knowledge a little reaction.</p>
+          <div class="hero-actions">
+            <button class="button button-primary" id="start-button" type="button">
+              <span>Start Game</span><span class="button-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="button button-secondary" id="how-to-play-button" type="button">
+              <span class="play-icon" aria-hidden="true">?</span> How to Play
+            </button>
+          </div>
+          <p class="hero-footnote"><span aria-hidden="true">✦</span> Two levels. One curious mind.</p>
+        </div>
+        <div class="hero-index" aria-hidden="true"><span>01</span> / 02</div>
+        <p class="visually-hidden" id="interaction-status" role="status" aria-live="polite"></p>
       </section>
-      <p class="game-caption" id="canvas-status" role="status" aria-live="polite">
-        Preparing the game screen…
-      </p>
+
+      <section class="levels-section" id="levels" aria-labelledby="levels-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">YOUR LAB, YOUR PACE</p>
+            <h2 id="levels-title">Choose your <span>challenge</span></h2>
+          </div>
+          <p class="section-intro">Start with the fundamentals, then put your knowledge to the test.</p>
+        </div>
+
+        <div class="level-grid">
+          <article class="level-card training-card" id="training-level" tabindex="-1">
+            <div class="level-card-top">
+              <span class="level-number">LEVEL 1</span>
+              <span class="level-badge training-badge"><span aria-hidden="true">✳</span> NO RUSH</span>
+            </div>
+            <div class="element-pair" aria-hidden="true">
+              <span class="element-tile tile-cyan"><small>1</small><strong>H</strong><em>Hydrogen</em></span>
+              <span class="pair-link">↔</span>
+              <span class="element-tile tile-lime"><small>8</small><strong>O</strong><em>Oxygen</em></span>
+            </div>
+            <h3>TRAINING</h3>
+            <p>Match element symbols and properties without time pressure.</p>
+            <div class="level-card-bottom"><span>Learn the basics</span><span class="level-arrow" aria-hidden="true">↗</span></div>
+          </article>
+
+          <article class="level-card challenge-card">
+            <div class="level-card-top">
+              <span class="level-number">LEVEL 2</span>
+              <span class="level-badge challenge-badge"><span aria-hidden="true">◷</span> BE QUICK</span>
+            </div>
+            <div class="element-pair" aria-hidden="true">
+              <span class="element-tile tile-violet"><small>6</small><strong>C</strong><em>Carbon</em></span>
+              <span class="pair-link">↔</span>
+              <span class="element-tile tile-coral"><small>79</small><strong>Au</strong><em>Gold</em></span>
+            </div>
+            <h3>CHALLENGE</h3>
+            <p>Match elements while avoiding moving blockers under time pressure.</p>
+            <div class="level-card-bottom"><span>Test your knowledge</span><span class="level-arrow" aria-hidden="true">↗</span></div>
+          </article>
+        </div>
+        <p class="levels-note"><span aria-hidden="true">✦</span> Pick your level when you're ready to explore.</p>
+      </section>
+
+      <footer class="site-footer">
+        <span>CHEMISTRY MATCH <span class="footer-divider">/</span> G0391</span>
+        <span>MADE FOR THE CURIOUS <span aria-hidden="true">✳</span></span>
+      </footer>
     </main>
+
+    <dialog class="how-to-dialog" id="how-to-dialog" aria-labelledby="how-to-title">
+      <div class="dialog-topline"><span class="section-kicker">A QUICK LAB BRIEFING</span>
+        <button class="dialog-close" id="close-dialog-button" type="button" aria-label="Close How to Play">×</button>
+      </div>
+      <div class="dialog-symbol" aria-hidden="true">H₂O</div>
+      <h2 id="how-to-title">How to <span>Play</span></h2>
+      <p class="dialog-intro">Put your chemistry knowledge to work, one match at a time.</p>
+      <ol class="how-to-steps">
+        <li><span>01</span><p><strong>Find a pair</strong>Match an element symbol with its name or property.</p></li>
+        <li><span>02</span><p><strong>Make the connection</strong>Choose the two cards you think belong together.</p></li>
+        <li><span>03</span><p><strong>Build your knowledge</strong>Start in Training, then take on the timed Challenge.</p></li>
+      </ol>
+      <p class="dialog-note">This preview introduces the levels. Playable matching arrives in a future phase.</p>
+      <button class="button button-primary dialog-done" id="dialog-done-button" type="button">Got it <span class="button-arrow" aria-hidden="true">→</span></button>
+    </dialog>
   </body>
 </html>
