@@ -138,11 +138,15 @@
     if (!audioContext || audioContext.state === "running") return true;
     try {
       audioContext.resume().catch((error) => {
+        audioMuted = true;
+        updateAudioControl();
         status.textContent = "Sound effects could not be resumed; gameplay is unaffected.";
         console.error("Chemistry Match could not resume audio effects.", error);
       });
       return true;
     } catch (error) {
+      audioMuted = true;
+      updateAudioControl();
       status.textContent = "Sound effects could not be resumed; gameplay is unaffected.";
       console.error("Chemistry Match could not resume audio effects.", error);
       return false;
@@ -155,6 +159,8 @@
     if (typeof AudioContextConstructor !== "function") {
       if (!audioUnavailableReported) {
         audioUnavailableReported = true;
+        audioMuted = true;
+        updateAudioControl();
         status.textContent = "Sound effects are unavailable in this browser.";
         console.error("Chemistry Match could not initialize audio: Web Audio is unavailable.");
       }
@@ -171,6 +177,8 @@
         audioContext = null;
         audioMasterGain = null;
         audioUnavailableReported = true;
+        audioMuted = true;
+        updateAudioControl();
         status.textContent = "Sound effects could not be initialized; gameplay is unaffected.";
         console.error("Chemistry Match could not initialize audio effects.", error);
         return null;
@@ -207,6 +215,9 @@
         oscillator.stop(startTime + note.duration + 0.015);
       });
     } catch (error) {
+      audioMuted = true;
+      updateAudioControl();
+      status.textContent = "Sound effects could not play; gameplay is unaffected.";
       console.error(`Chemistry Match could not schedule the ${effectName} sound effect.`, error);
       return false;
     }
@@ -221,15 +232,25 @@
 
   function toggleAudio() {
     audioMuted = !audioMuted;
+    updateAudioControl();
+    if (!audioMuted && !initializeAudioFromGesture()) {
+      audioMuted = true;
+      updateAudioControl();
+      status.textContent = "Sound effects are unavailable; gameplay is unaffected.";
+      return;
+    }
+
     if (audioMasterGain && audioContext) {
       try {
         audioMasterGain.gain.setTargetAtTime(audioMuted ? 0 : 1, audioContext.currentTime, 0.01);
       } catch (error) {
+        audioMuted = true;
+        updateAudioControl();
+        status.textContent = "Sound effects could not be changed; gameplay is unaffected.";
         console.error("Chemistry Match could not update the audio mute level.", error);
+        return;
       }
     }
-    updateAudioControl();
-    if (!audioMuted) initializeAudioFromGesture();
     status.textContent = audioMuted ? "Sound effects muted." : "Sound effects enabled.";
   }
 

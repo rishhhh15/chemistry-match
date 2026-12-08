@@ -24,7 +24,8 @@ Cards animate selection lift, match feedback, and a brief correct/incorrect
 response; state changes use a subtle Canvas fade. Short synthesized Web Audio
 tones signal selection, correct and incorrect matches, wins, and timeouts. The
 header Sound On/Off control mutes effects, and audio is initialized only after
-a user action.
+a user action. Audio failures are reported and disable effects without
+interrupting gameplay.
 Level 1 Training presents three pairs with both match types, tracks completed
 pairs, and opens a completion screen when all three are correct. From there,
 players can continue directly to Level 2 or return to level selection. It has no
