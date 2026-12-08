@@ -45,6 +45,16 @@ button:focus-visible, a:focus-visible, article:focus-visible {
 .brand-mark span { color: var(--lime); font-size: 0.65rem; vertical-align: top; }
 .brand-name { display: flex; flex-direction: column; font: 700 0.76rem/1.1 var(--display); letter-spacing: 0.12em; }
 .brand-name span { margin-top: 0.2rem; color: #9fb1ac; font-size: 0.61rem; letter-spacing: 0.24em; }
+.header-actions { display: flex; align-items: center; gap: 0.85rem; }
+.audio-toggle {
+  min-height: 34px; display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid rgb(101 226 202 / 26%);
+  border-radius: 8px; padding: 0 0.65rem; color: var(--teal); background: rgb(255 255 255 / 3%);
+  cursor: pointer; font: 500 0.58rem var(--mono); letter-spacing: 0.05em;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.audio-toggle:hover { border-color: rgb(101 226 202 / 70%); color: var(--lime); background: rgb(101 226 202 / 7%); }
+.audio-toggle[aria-pressed="true"] { border-color: rgb(255 173 145 / 34%); color: #ffad91; }
+.audio-toggle-icon { font-size: 0.9rem; }
 .game-id, .section-kicker, .eyebrow, .level-number, .level-badge, .hero-index, .site-footer {
   font-family: var(--mono);
 }
@@ -169,7 +179,9 @@ h1 span { color: var(--lime); }
   .site-header { height: 68px; }
   .brand { gap: 0.55rem; }
   .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
-  .game-id { font-size: 0.58rem; }
+  .header-actions { gap: 0.4rem; }
+  .audio-toggle { min-height: 32px; gap: 0.25rem; padding: 0 0.42rem; font-size: 0.5rem; }
+  .game-id { gap: 0.35rem; font-size: 0.53rem; letter-spacing: 0.04em; }
   .hero { min-height: 510px; }
   .hero-content { padding: 3rem 1.25rem; }
   .eyebrow { font-size: 0.56rem; }

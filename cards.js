@@ -239,14 +239,21 @@
     const hoverProgress = card.state === "normal" ? card.hoverProgress : 0;
     const selectionProgress = card.selectionProgress || 0;
     const lift = hoverProgress * 3 + selectionProgress * 2;
-    const x = rect.x;
-    const y = rect.y - lift;
-    const width = rect.width;
-    const height = rect.height;
+    const feedbackProgress = Math.min(1, (card.feedbackTime || 0) / 0.65);
+    const hasFeedback = visualState === "correct" || visualState === "incorrect";
+    const feedbackPulse = hasFeedback ? Math.sin(feedbackProgress * Math.PI) : 0;
+    const scale = 1 + selectionProgress * 0.025 + feedbackPulse * (visualState === "correct" ? 0.035 : 0.012);
+    const shake = visualState === "incorrect"
+      ? Math.sin(feedbackProgress * Math.PI * 8) * (1 - feedbackProgress) * 1.6
+      : 0;
+    const width = rect.width * scale;
+    const height = rect.height * scale;
+    const x = rect.x + (rect.width - width) / 2 + shake;
+    const y = rect.y - lift + (rect.height - height) / 2;
 
     context.save();
     context.shadowColor = style.glow;
-    context.shadowBlur = 5 + hoverProgress * 13 + selectionProgress * 14 + (visualState === "selected" ? 7 : 0);
+    context.shadowBlur = 5 + hoverProgress * 13 + selectionProgress * 14 + (visualState === "selected" ? 7 : 0) + feedbackPulse * 9;
     roundedRectPath(context, x, y, width, height, 12);
     context.fillStyle = style.fill;
     context.fill();

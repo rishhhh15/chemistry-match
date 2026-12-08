@@ -8,6 +8,8 @@
   const closeButton = document.getElementById("close-dialog-button");
   const doneButton = document.getElementById("dialog-done-button");
   const brandLink = document.querySelector(".brand");
+  const audioToggleButton = document.getElementById("audio-toggle");
+  const audioToggleLabel = document.getElementById("audio-toggle-label");
   const trainingLevel = document.getElementById("training-level");
   const challengeLevel = document.querySelector(".challenge-card");
   const levelButtons = document.querySelectorAll(".level-select-button");
@@ -24,6 +26,8 @@
     !(closeButton instanceof HTMLButtonElement) ||
     !(doneButton instanceof HTMLButtonElement) ||
     !(brandLink instanceof HTMLAnchorElement) ||
+    !(audioToggleButton instanceof HTMLButtonElement) ||
+    !(audioToggleLabel instanceof HTMLElement) ||
     !(trainingLevel instanceof HTMLElement) ||
     !(challengeLevel instanceof HTMLElement) ||
     levelButtons.length !== 2
@@ -60,6 +64,30 @@
   });
   const LEVEL_2_TIME_LIMIT_SECONDS = 90;
   const POINTS_PER_MATCHED_PAIR = 100;
+  const STATE_TRANSITION_DURATION = 0.22;
+  const SOUND_EFFECTS = Object.freeze({
+    select: Object.freeze([
+      Object.freeze({ frequency: 620, offset: 0, duration: 0.065, volume: 0.03, waveform: "sine" }),
+    ]),
+    correct: Object.freeze([
+      Object.freeze({ frequency: 523, offset: 0, duration: 0.11, volume: 0.035, waveform: "sine" }),
+      Object.freeze({ frequency: 784, offset: 0.085, duration: 0.14, volume: 0.035, waveform: "sine" }),
+    ]),
+    incorrect: Object.freeze([
+      Object.freeze({ frequency: 280, offset: 0, duration: 0.10, volume: 0.028, waveform: "triangle" }),
+      Object.freeze({ frequency: 196, offset: 0.10, duration: 0.13, volume: 0.028, waveform: "triangle" }),
+    ]),
+    levelComplete: Object.freeze([
+      Object.freeze({ frequency: 523, offset: 0, duration: 0.13, volume: 0.035, waveform: "sine" }),
+      Object.freeze({ frequency: 659, offset: 0.10, duration: 0.13, volume: 0.035, waveform: "sine" }),
+      Object.freeze({ frequency: 784, offset: 0.20, duration: 0.19, volume: 0.035, waveform: "sine" }),
+    ]),
+    timeout: Object.freeze([
+      Object.freeze({ frequency: 349, offset: 0, duration: 0.14, volume: 0.03, waveform: "triangle" }),
+      Object.freeze({ frequency: 262, offset: 0.13, duration: 0.16, volume: 0.03, waveform: "triangle" }),
+      Object.freeze({ frequency: 196, offset: 0.27, duration: 0.20, volume: 0.03, waveform: "triangle" }),
+    ]),
+  });
   const TRANSITIONS = Object.freeze({
     MENU: Object.freeze([STATES.INSTRUCTIONS, STATES.LEVEL_SELECT]),
     INSTRUCTIONS: Object.freeze([STATES.MENU]),
@@ -100,6 +128,110 @@
   let animationFrameId = null;
   let hoveredAction = null;
   let pointerInputBlockedUntil = 0;
+  let audioContext = null;
+  let audioMasterGain = null;
+  let audioMuted = false;
+  let audioUnavailableReported = false;
+  let stateTransitionRemaining = 0;
+
+  function resumeAudioContext() {
+    if (!audioContext || audioContext.state === "running") return true;
+    try {
+      audioContext.resume().catch((error) => {
+        status.textContent = "Sound effects could not be resumed; gameplay is unaffected.";
+        console.error("Chemistry Match could not resume audio effects.", error);
+      });
+      return true;
+    } catch (error) {
+      status.textContent = "Sound effects could not be resumed; gameplay is unaffected.";
+      console.error("Chemistry Match could not resume audio effects.", error);
+      return false;
+    }
+  }
+
+  function initializeAudioFromGesture() {
+    if (audioMuted) return null;
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (typeof AudioContextConstructor !== "function") {
+      if (!audioUnavailableReported) {
+        audioUnavailableReported = true;
+        status.textContent = "Sound effects are unavailable in this browser.";
+        console.error("Chemistry Match could not initialize audio: Web Audio is unavailable.");
+      }
+      return null;
+    }
+
+    if (!audioContext || audioContext.state === "closed") {
+      try {
+        audioContext = new AudioContextConstructor();
+        audioMasterGain = audioContext.createGain();
+        audioMasterGain.gain.setValueAtTime(1, audioContext.currentTime);
+        audioMasterGain.connect(audioContext.destination);
+      } catch (error) {
+        audioContext = null;
+        audioMasterGain = null;
+        audioUnavailableReported = true;
+        status.textContent = "Sound effects could not be initialized; gameplay is unaffected.";
+        console.error("Chemistry Match could not initialize audio effects.", error);
+        return null;
+      }
+    }
+
+    if (audioContext.state !== "running") resumeAudioContext();
+    return audioContext;
+  }
+
+  function playSound(effectName) {
+    if (audioMuted || !audioContext || !audioMasterGain) return false;
+    const notes = SOUND_EFFECTS[effectName];
+    if (!notes) {
+      console.error(`Chemistry Match received an unknown sound effect: ${effectName}.`);
+      return false;
+    }
+    if (audioContext.state === "suspended") resumeAudioContext();
+
+    const now = audioContext.currentTime;
+    try {
+      notes.forEach((note) => {
+        const startTime = now + note.offset;
+        const oscillator = audioContext.createOscillator();
+        const envelope = audioContext.createGain();
+        oscillator.type = note.waveform;
+        oscillator.frequency.setValueAtTime(note.frequency, startTime);
+        envelope.gain.setValueAtTime(0.0001, startTime);
+        envelope.gain.exponentialRampToValueAtTime(note.volume, startTime + 0.012);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + note.duration);
+        oscillator.connect(envelope);
+        envelope.connect(audioMasterGain);
+        oscillator.start(startTime);
+        oscillator.stop(startTime + note.duration + 0.015);
+      });
+    } catch (error) {
+      console.error(`Chemistry Match could not schedule the ${effectName} sound effect.`, error);
+      return false;
+    }
+    return true;
+  }
+
+  function updateAudioControl() {
+    audioToggleLabel.textContent = audioMuted ? "SOUND OFF" : "SOUND ON";
+    audioToggleButton.setAttribute("aria-pressed", String(audioMuted));
+    audioToggleButton.setAttribute("aria-label", audioMuted ? "Unmute sound effects" : "Mute sound effects");
+  }
+
+  function toggleAudio() {
+    audioMuted = !audioMuted;
+    if (audioMasterGain && audioContext) {
+      try {
+        audioMasterGain.gain.setTargetAtTime(audioMuted ? 0 : 1, audioContext.currentTime, 0.01);
+      } catch (error) {
+        console.error("Chemistry Match could not update the audio mute level.", error);
+      }
+    }
+    updateAudioControl();
+    if (!audioMuted) initializeAudioFromGesture();
+    status.textContent = audioMuted ? "Sound effects muted." : "Sound effects enabled.";
+  }
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
@@ -114,6 +246,7 @@
 
   function update(deltaTime, timerDeltaTime) {
     elapsedTime += deltaTime;
+    stateTransitionRemaining = Math.max(0, stateTransitionRemaining - deltaTime);
     if (state === STATES.PLAYING) playingTime += deltaTime;
     if (state === STATES.PLAYING && selectedLevel === 2) {
       level2TimeRemaining = Math.max(0, level2TimeRemaining - timerDeltaTime);
@@ -551,6 +684,13 @@
     } else {
       drawGameState(width, height);
     }
+    if (!reduceMotion && stateTransitionRemaining > 0) {
+      context.save();
+      context.globalAlpha = (stateTransitionRemaining / STATE_TRANSITION_DURATION) * 0.12;
+      context.fillStyle = "#65e2ca";
+      context.fillRect(0, 0, width, height);
+      context.restore();
+    }
   }
 
   function frame(timestamp) {
@@ -584,6 +724,7 @@
 
     const previousState = state;
     state = nextState;
+    stateTransitionRemaining = reduceMotion ? 0 : STATE_TRANSITION_DURATION;
     if (state === STATES.LEVEL_SELECT || state === STATES.MENU) {
       level2TimeRemaining = null;
     } else if (state === STATES.PLAYING && previousState === STATES.LEVEL_SELECT) {
@@ -592,6 +733,8 @@
     } else if (state === STATES.PLAYING && previousState === STATES.PAUSED && selectedLevel === 2) {
       previousFrameTime = null;
     }
+    if (state === STATES.LEVEL_COMPLETE) playSound("levelComplete");
+    else if (state === STATES.GAME_OVER && selectedLevel === 2 && level2TimeRemaining === 0) playSound("timeout");
     const inEngine = ![STATES.MENU, STATES.INSTRUCTIONS].includes(state);
     hero.classList.toggle("is-engine-active", inEngine);
     canvas.setAttribute("aria-hidden", String(!inEngine));
@@ -720,6 +863,7 @@
 
     const selectedIndex = selectedCardIds.indexOf(cardId);
     if (selectedIndex !== -1) {
+      playSound("select");
       const wasIncorrect = card.state === "incorrect";
       selectedCardIds.splice(selectedIndex, 1);
       cardRenderer.setCardVisualState(card, "normal");
@@ -744,6 +888,7 @@
       return false;
     }
 
+    playSound("select");
     selectedCardIds.push(cardId);
     cardRenderer.setCardVisualState(card, "selected");
     if (selectedCardIds.length === 2) {
@@ -759,6 +904,7 @@
           render();
           return false;
         }
+        playSound("correct");
         scoredPairKeys.add(pairKey);
         [firstCard, secondCard].forEach((matchedCard) => {
           matchedCard.available = false;
@@ -780,6 +926,7 @@
             : `${matchingPair.feedback} ${scoreFeedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         }
       } else {
+        playSound("incorrect");
         [firstCard, secondCard].forEach((incorrectCard) => {
           cardRenderer.setCardVisualState(incorrectCard, "incorrect");
         });
@@ -863,6 +1010,7 @@
       event.preventDefault();
       return;
     }
+    initializeAudioFromGesture();
     const bounds = canvas.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
@@ -897,7 +1045,10 @@
     howToButton.focus();
   }
 
+  audioToggleButton.addEventListener("click", toggleAudio);
+  updateAudioControl();
   startButton.addEventListener("click", () => {
+    initializeAudioFromGesture();
     if (transitionTo(STATES.LEVEL_SELECT)) canvas.focus({ preventScroll: true });
   });
   howToButton.addEventListener("click", openHowTo);
@@ -915,7 +1066,10 @@
     else window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   });
   levelButtons.forEach((button) => {
-    button.addEventListener("click", () => selectLevel(Number(button.dataset.level)));
+    button.addEventListener("click", () => {
+      initializeAudioFromGesture();
+      selectLevel(Number(button.dataset.level));
+    });
   });
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerleave", () => {
