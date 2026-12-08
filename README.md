@@ -34,6 +34,9 @@ current state. Detection has no penalty or gameplay effect. Level 2 has a
 resumes with the remaining time. Matching all three pairs completes the level;
 reaching zero shows a time-up screen with retry and level-menu options. The
 countdown changes to a warning color for its final 15 seconds.
+Winning or losing a level opens a result screen with Retry and Level Menu
+actions. Retry builds a fresh board and resets that level's score, progress, and
+timer (Level 1 remains untimed).
 
 The engine currently provides menu, instructions, level selection, playing,
 paused, level-complete, and game-over states. Level 1 remains untimed. The HUD

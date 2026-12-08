@@ -99,6 +99,7 @@
   let lastDeltaTime = 0;
   let animationFrameId = null;
   let hoveredAction = null;
+  let pointerInputBlockedUntil = 0;
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
@@ -499,26 +500,30 @@
     }
 
     if (state === STATES.LEVEL_COMPLETE) {
-      drawText(selectedLevel === 1 ? "TRAINING COMPLETE" : "LEVEL COMPLETE", width / 2, height * 0.36, "700 27px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
-      drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#65e2ca");
-      drawText(`SCORE ${levelScores[selectedLevel]}  ·  All pairs complete!`, width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawText("YOU WIN!", width / 2, height * 0.34, "700 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#c6ed82");
+      drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.43, "12px 'DM Mono', Consolas, monospace", "#65e2ca");
+      drawText(`SCORE ${levelScores[selectedLevel]}  ·  All pairs complete!`, width / 2, height * 0.49, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      const buttonTop = height * 0.56;
       if (selectedLevel === 1) {
-        drawButton("CONTINUE TO LEVEL 2", "continue-level-2", width / 2 - 110, height * 0.58, 220, 40, true);
-        drawButton("LEVEL MENU", "level-select", width / 2 - 84, height * 0.58 + 48, 168, 36, false);
-        drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.58 + 91, 168, 36, false);
+        drawButton("CONTINUE TO LEVEL 2", "continue-level-2", width / 2 - 110, buttonTop, 220, 36, true);
+        drawButton("RETRY LEVEL", "retry-level", width / 2 - 84, buttonTop + 42, 168, 36, false);
+        drawButton("LEVEL MENU", "level-select", width / 2 - 84, buttonTop + 84, 168, 34, false);
+        drawButton("MAIN MENU", "menu", width / 2 - 84, buttonTop + 124, 168, 34, false);
         return;
       }
-      drawButton("RETURN TO LEVEL MENU", "level-select", width / 2 - 110, height * 0.60, 220, 42, true);
-      drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
+      drawButton("RETRY LEVEL", "retry-level", width / 2 - 84, buttonTop, 168, 36, true);
+      drawButton("LEVEL MENU", "level-select", width / 2 - 84, buttonTop + 48, 168, 36, false);
+      drawButton("MAIN MENU", "menu", width / 2 - 84, buttonTop + 91, 168, 34, false);
       return;
     }
 
     if (selectedLevel === 2 && level2TimeRemaining === 0) {
       drawText("TIME'S UP", width / 2, height * 0.36, "700 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#ffad91");
-      drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#f0f3ef");
-      drawText(`SCORE ${levelScores[2]}  ·  The challenge clock reached zero.`, width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
-      drawButton("TRY LEVEL 2 AGAIN", "select-2", width / 2 - 110, height * 0.60, 220, 42, true);
-      drawButton("LEVEL MENU", "level-select", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
+      drawText("CHALLENGE LOST", width / 2, height * 0.42, "11px 'DM Mono', Consolas, monospace", "#ffad91");
+      drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.49, "12px 'DM Mono', Consolas, monospace", "#f0f3ef");
+      drawText(`SCORE ${levelScores[2]}  ·  Time ran out.`, width / 2, height * 0.55, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawButton("RETRY LEVEL", "retry-level", width / 2 - 84, height * 0.62, 168, 38, true);
+      drawButton("LEVEL MENU", "level-select", width / 2 - 84, height * 0.62 + 48, 168, 36, false);
       return;
     }
 
@@ -610,15 +615,13 @@
     } else if (state === STATES.LEVEL_COMPLETE) {
       const level = LEVELS[selectedLevel];
       const completionActions = selectedLevel === 1
-        ? "Continue to Level 2, return to the level menu, or open the main menu."
-        : "Return to the level menu or open the main menu.";
-      canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Score ${levelScores[selectedLevel]}. ${completionActions}`);
-      status.textContent = selectedLevel === 1
-        ? `Level 1 training complete. ${completedPairs} pairs matched. Score: ${levelScores[1]}. Continue to Level 2 or return to the level menu.`
-        : `Level 2 challenge complete. ${completedPairs} pairs matched. Score: ${levelScores[2]}. Return to the level menu or main menu.`;
+        ? "Retry Level 1, continue to Level 2, return to the level menu, or open the main menu."
+        : "Retry Level 2, return to the level menu, or open the main menu.";
+      canvas.setAttribute("aria-label", `You win! Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Score ${levelScores[selectedLevel]}. ${completionActions}`);
+      status.textContent = `You win! Level ${level.number} ${level.name} complete. ${completedPairs} pairs matched. Score: ${levelScores[selectedLevel]}.`;
     } else if (selectedLevel === 2 && level2TimeRemaining === 0) {
-      canvas.setAttribute("aria-label", `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score ${levelScores[2]}. Select Try Level 2 Again or Level Menu.`);
-      status.textContent = `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score: ${levelScores[2]}.`;
+      canvas.setAttribute("aria-label", `Time's up. You lose. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score ${levelScores[2]}. Select Retry Level or Level Menu.`);
+      status.textContent = `Time's up. You lose. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score: ${levelScores[2]}.`;
     } else {
       status.textContent = "Game over state. Game over logic is not implemented yet.";
     }
@@ -677,8 +680,22 @@
     ) {
       return false;
     }
+    pointerInputBlockedUntil = performance.now() + 300;
     if (!returnToLevelSelect()) return false;
     return selectLevel(2);
+  }
+
+  function retryCurrentLevel() {
+    if (
+      (state !== STATES.LEVEL_COMPLETE && state !== STATES.GAME_OVER) ||
+      selectedLevel === null
+    ) {
+      return false;
+    }
+    const levelToRetry = selectedLevel;
+    pointerInputBlockedUntil = performance.now() + 300;
+    if (!returnToLevelSelect()) return false;
+    return selectLevel(levelToRetry);
   }
 
   function selectLevel(levelNumber) {
@@ -789,6 +806,7 @@
     else if (action === "menu") returnToMenu();
     else if (action === "level-select") returnToLevelSelect();
     else if (action === "continue-level-2") continueToLevel2();
+    else if (action === "retry-level") retryCurrentLevel();
     else if (action === "select-1") selectLevel(1);
     else if (action === "select-2") {
       if (state === STATES.GAME_OVER && selectedLevel === 2) {
@@ -841,6 +859,10 @@
 
   function handlePointerDown(event) {
     if (!hero.classList.contains("is-engine-active")) return;
+    if (performance.now() < pointerInputBlockedUntil) {
+      event.preventDefault();
+      return;
+    }
     const bounds = canvas.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
