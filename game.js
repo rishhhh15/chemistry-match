@@ -11,6 +11,7 @@
   const trainingLevel = document.getElementById("training-level");
   const challengeLevel = document.querySelector(".challenge-card");
   const levelButtons = document.querySelectorAll(".level-select-button");
+  const elementDatabase = window.ChemistryElements;
 
   if (
     !(canvas instanceof HTMLCanvasElement) ||
@@ -28,6 +29,10 @@
   ) {
     console.error("Chemistry Match could not initialize its game interface.");
     return;
+  }
+
+  if (!elementDatabase) {
+    console.error("Chemistry Match could not load its element database.");
   }
 
   const context = canvas.getContext("2d");
@@ -487,6 +492,7 @@
 
   window.ChemistryMatchEngine = Object.freeze({
     states: STATES,
+    elements: elementDatabase,
     getState: () => state,
     getLevel: () => selectedLevel,
     transitionTo,

@@ -5,6 +5,13 @@ JavaScript, and the HTML5 Canvas. The responsive main menu, chemistry-inspired
 canvas artwork, two-level preview, and How to Play panel are connected to a
 Canvas engine with centralized game states and keyboard/pointer controls.
 
+The standalone `elements.js` database contains 41 validated chemical elements.
+Use `ChemistryElements.getElementByAtomicNumber(number)`,
+`getElementBySymbol(symbol)`, `getElementByName(name)`, `getAllElements()`, or
+`getRandomElements(count)` to retrieve immutable element records. Atomic masses
+are expressed in unified atomic mass units (`u`); random selections are made
+without replacement.
+
 The engine currently provides menu, instructions, level selection, playing,
 paused, level-complete, and game-over states. Playing renders a placeholder
 screen only; chemistry matching, moving blockers, and collision mechanics are
