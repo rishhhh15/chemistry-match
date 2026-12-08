@@ -58,6 +58,7 @@
     1: Object.freeze({ number: 1, name: "TRAINING", description: "No time pressure" }),
     2: Object.freeze({ number: 2, name: "CHALLENGE", description: "Timed challenge" }),
   });
+  const LEVEL_2_TIME_LIMIT_SECONDS = 90;
   const TRANSITIONS = Object.freeze({
     MENU: Object.freeze([STATES.INSTRUCTIONS, STATES.LEVEL_SELECT]),
     INSTRUCTIONS: Object.freeze([STATES.MENU]),
@@ -87,6 +88,7 @@
   let elapsedTime = 0;
   let playingTime = 0;
   let blockerMotionTime = 0;
+  let level2TimeRemaining = null;
   let playerPointerPosition = null;
   let blockerCollisionDetected = false;
   let previousFrameTime = null;
@@ -106,10 +108,16 @@
     }
   }
 
-  function update(deltaTime) {
+  function update(deltaTime, timerDeltaTime) {
     elapsedTime += deltaTime;
     if (state === STATES.PLAYING) playingTime += deltaTime;
     if (state === STATES.PLAYING && selectedLevel === 2) {
+      level2TimeRemaining = Math.max(0, level2TimeRemaining - timerDeltaTime);
+      if (level2TimeRemaining === 0) {
+        blockerCollisionDetected = false;
+        transitionTo(STATES.GAME_OVER);
+        return;
+      }
       blockerMotionTime += deltaTime;
       blockerCollisionDetected = detectBlockerCollision();
     } else {
@@ -134,6 +142,7 @@
     requiredPairCount = 0;
     completionPending = false;
     blockerMotionTime = 0;
+    level2TimeRemaining = null;
     playerPointerPosition = null;
     blockerCollisionDetected = false;
     selectedCardIds = [];
@@ -273,7 +282,7 @@
       drawButton("SELECT  →", `select-${level.number}`, x + 10, y + 91, cardWidth - 20, 27, false);
     });
 
-    drawText("Training is playable; Challenge timing and blockers are not active yet.", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
+    drawText("TRAINING: NO TIMER  ·  CHALLENGE: 90 SECONDS", width / 2, height - 31, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
     drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
   }
 
@@ -290,6 +299,34 @@
       context.fillStyle = "#65e2ca";
       context.fill();
     }
+  }
+
+  function formatCountdown(seconds) {
+    const totalSeconds = Math.ceil(Math.max(0, seconds));
+    const minutes = Math.floor(totalSeconds / 60);
+    const remainingSeconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+  }
+
+  function drawLevel2Timer(width, compact) {
+    const timerWidth = compact ? 92 : 104;
+    const timerHeight = 24;
+    const timerX = (width - timerWidth) / 2;
+    const timerY = 102;
+    const isUrgent = level2TimeRemaining <= 15;
+    roundedRectPath(timerX, timerY, timerWidth, timerHeight, timerHeight / 2);
+    context.fillStyle = isUrgent ? "rgba(255, 173, 145, 0.13)" : "rgba(198, 237, 130, 0.10)";
+    context.fill();
+    context.strokeStyle = isUrgent ? "rgba(255, 173, 145, 0.48)" : "rgba(198, 237, 130, 0.35)";
+    context.lineWidth = 1;
+    context.stroke();
+    drawText(
+      `TIME ${formatCountdown(level2TimeRemaining)}`,
+      width / 2,
+      timerY + 16,
+      `${compact ? "9px" : "10px"} 'DM Mono', Consolas, monospace`,
+      isUrgent ? "#ffad91" : "#c6ed82"
+    );
   }
 
   function drawCardsInArea(width, height, area, compact) {
@@ -314,7 +351,7 @@
       const progress = 0.5 + 0.5 * Math.sin(motionTime * 0.8 + index * Math.PI);
       return {
         x: margin + travelDistance * progress,
-        y: (compact ? 117 : 118) + index * (compact ? 12 : 14),
+        y: (compact ? 135 : 136) + index * (compact ? 12 : 14),
         width: blockerWidth,
         height: blockerHeight,
       };
@@ -400,13 +437,13 @@
     drawText("LEVEL 2 CHALLENGE", width / 2, 51, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText("Match each element name with its symbol or property.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
     drawPairProgress(width, 96, completedPairs, requiredPairCount);
-    drawText("MOVING BLOCKERS · NO TIMER OR COLLISION EFFECTS YET", width / 2, 112, `${compact ? "7px" : "9px"} 'DM Mono', Consolas, monospace`, "#8fa19b");
+    drawLevel2Timer(width, compact);
     drawLevel2Blockers(width, compact);
     drawCardsInArea(width, height, {
       x: 18,
-      y: 144,
+      y: 164,
       width: width - 36,
-      height: height - 216,
+      height: height - 236,
     }, compact);
   }
 
@@ -446,7 +483,10 @@
       context.fillStyle = "rgba(8, 18, 22, 0.72)";
       context.fillRect(0, 0, width, height);
       drawText("PAUSED", width / 2, height * 0.39, "700 32px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
-      drawText("Take a breath. Your progress is safe.", width / 2, height * 0.48, "13px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      const pauseMessage = selectedLevel === 2
+        ? `TIMER PAUSED · ${formatCountdown(level2TimeRemaining)}`
+        : "Take a breath. Your progress is safe.";
+      drawText(pauseMessage, width / 2, height * 0.48, "13px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
       drawButton("RESUME", "resume", width / 2 - 84, height * 0.56, 168, 42, true);
       drawButton("LEVEL SELECT", "level-select", width / 2 - 84, height * 0.56 + 54, 168, 38, false);
       return;
@@ -458,6 +498,15 @@
       drawText("All pairs are complete. Great work!", width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
       drawButton("RETURN TO LEVEL MENU", "level-select", width / 2 - 110, height * 0.60, 220, 42, true);
       drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
+      return;
+    }
+
+    if (selectedLevel === 2 && level2TimeRemaining === 0) {
+      drawText("TIME'S UP", width / 2, height * 0.36, "700 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#ffad91");
+      drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#f0f3ef");
+      drawText("The challenge clock reached zero.", width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawButton("TRY LEVEL 2 AGAIN", "select-2", width / 2 - 110, height * 0.60, 220, 42, true);
+      drawButton("LEVEL MENU", "level-select", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
       return;
     }
 
@@ -489,11 +538,12 @@
 
   function frame(timestamp) {
     animationFrameId = null;
-    const deltaTime = previousFrameTime === null ? 0 : Math.min(Math.max((timestamp - previousFrameTime) / 1000, 0), 0.05);
+    const timerDeltaTime = previousFrameTime === null ? 0 : Math.max((timestamp - previousFrameTime) / 1000, 0);
+    const deltaTime = Math.min(timerDeltaTime, 0.05);
     previousFrameTime = timestamp;
     lastDeltaTime = deltaTime;
     frameCount += 1;
-    update(deltaTime);
+    update(deltaTime, timerDeltaTime);
     render();
     requestNextFrame();
   }
@@ -515,7 +565,16 @@
       return false;
     }
 
+    const previousState = state;
     state = nextState;
+    if (state === STATES.LEVEL_SELECT || state === STATES.MENU) {
+      level2TimeRemaining = null;
+    } else if (state === STATES.PLAYING && previousState === STATES.LEVEL_SELECT) {
+      level2TimeRemaining = selectedLevel === 2 ? LEVEL_2_TIME_LIMIT_SECONDS : null;
+      if (selectedLevel === 2) previousFrameTime = null;
+    } else if (state === STATES.PLAYING && previousState === STATES.PAUSED && selectedLevel === 2) {
+      previousFrameTime = null;
+    }
     const inEngine = ![STATES.MENU, STATES.INSTRUCTIONS].includes(state);
     hero.classList.toggle("is-engine-active", inEngine);
     canvas.setAttribute("aria-hidden", String(!inEngine));
@@ -540,6 +599,9 @@
       const level = LEVELS[selectedLevel];
       canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Return to the level menu or main menu.`);
       status.textContent = `Level ${level.number} ${level.name} complete. ${completedPairs} pairs matched.`;
+    } else if (selectedLevel === 2 && level2TimeRemaining === 0) {
+      canvas.setAttribute("aria-label", `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Select Try Level 2 Again or Level Menu.`);
+      status.textContent = `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched.`;
     } else {
       status.textContent = "Game over state. Game over logic is not implemented yet.";
     }
@@ -551,6 +613,7 @@
     if (dialog.open) dialog.close();
     if (state !== STATES.MENU && !transitionTo(STATES.MENU)) return false;
     selectedLevel = null;
+    level2TimeRemaining = null;
     previewCards = [];
     completedPairs = 0;
     requiredPairCount = 0;
@@ -566,6 +629,7 @@
   function returnToLevelSelect() {
     if (state === STATES.PLAYING || state === STATES.PAUSED) {
       selectedLevel = null;
+      level2TimeRemaining = null;
       previewCards = [];
       completedPairs = 0;
       requiredPairCount = 0;
@@ -576,6 +640,7 @@
     }
     if (state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
       selectedLevel = null;
+      level2TimeRemaining = null;
       previewCards = [];
       completedPairs = 0;
       requiredPairCount = 0;
@@ -653,7 +718,10 @@
             ? `${matchingPair.feedback} All ${requiredPairCount} training pairs matched.`
             : `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         } else {
-          status.textContent = `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
+          completionPending = completedPairs === requiredPairCount;
+          status.textContent = completionPending
+            ? `${matchingPair.feedback} All ${requiredPairCount} challenge pairs matched.`
+            : `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         }
       } else {
         [firstCard, secondCard].forEach((incorrectCard) => {
@@ -682,7 +750,14 @@
     else if (action === "menu") returnToMenu();
     else if (action === "level-select") returnToLevelSelect();
     else if (action === "select-1") selectLevel(1);
-    else if (action === "select-2") selectLevel(2);
+    else if (action === "select-2") {
+      if (state === STATES.GAME_OVER && selectedLevel === 2) {
+        selectedLevel = null;
+        if (transitionTo(STATES.LEVEL_SELECT)) selectLevel(2);
+      } else {
+        selectLevel(2);
+      }
+    }
   }
 
   function handleKeyDown(event) {
@@ -816,6 +891,7 @@
     cards: cardRenderer,
     getState: () => state,
     getLevel: () => selectedLevel,
+    getLevel2TimeRemaining: () => selectedLevel === 2 ? level2TimeRemaining : null,
     getSelectedCardIds: () => selectedCardIds.slice(),
     getPlayerInteractionBounds: () => {
       if (state !== STATES.PLAYING || selectedLevel !== 2) return null;

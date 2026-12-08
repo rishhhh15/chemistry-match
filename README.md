@@ -28,12 +28,15 @@ two horizontally moving blockers on bounded tracks above the card grid.
 In Level 2, the cursor/touch interaction uses a 20-by-20 AABB and collision checks
 run against the blocker bounds each frame. `getBlockerBounds()`,
 `getPlayerInteractionBounds()`, and `isPlayerCollidingWithBlocker()` expose the
-current state. Detection has no penalty or gameplay effect; timers and scoring
-are not active.
+current state. Detection has no penalty or gameplay effect. Level 2 has a
+90-second countdown that starts when play begins, pauses with the game, and
+resumes with the remaining time. Matching all three pairs completes the level;
+reaching zero shows a time-up screen with retry and level-menu options. The
+countdown changes to a warning color for its final 15 seconds.
 
 The engine currently provides menu, instructions, level selection, playing,
-paused, level-complete, and game-over states. Timer and scoring mechanics,
-collision effects, and further Level 2 challenge mechanics are not implemented.
+paused, level-complete, and game-over states. Level 1 remains untimed. Scoring
+and collision effects are not implemented.
 
 ## Run locally
 
