@@ -23,6 +23,9 @@ and retried. Scoring, moving blockers, and collision mechanics are not implement
 Level 1 Training presents three pairs with both match types, tracks completed
 pairs, and opens a completion screen when all three are correct. It has no time
 limit or moving blockers.
+Level 2 has a dedicated challenge board and matching-progress display, with
+reserved HUD space for later timer and blocker mechanics; those mechanics are
+not active.
 
 The engine currently provides menu, instructions, level selection, playing,
 paused, level-complete, and game-over states. Scoring, moving blockers,

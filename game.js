@@ -135,9 +135,8 @@
         previewCards.push(cardRenderer.createElementCard(element));
         previewCards.push(cardRenderer.createPropertyCard(element, 0));
       } else {
-        const cardState = selectedLevel === 1 ? "normal" : index === 2 ? "matched" : "normal";
-        previewCards.push(cardRenderer.createSymbolCard(element, cardState));
-        previewCards.push(cardRenderer.createElementCard(element, cardState));
+        previewCards.push(cardRenderer.createSymbolCard(element));
+        previewCards.push(cardRenderer.createElementCard(element));
       }
     });
   }
@@ -266,52 +265,63 @@
     drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
   }
 
-  function drawCardPreview(width, height) {
-    const compact = width < 400;
-    const training = selectedLevel === 1;
-    if (training) {
-      drawText(`LEVEL 1 TRAINING · MATCH ALL ${requiredPairCount} PAIRS`, width / 2, 51, `${compact ? "11px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
-      drawText("Match each name with its symbol or property. No time limit.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
-      drawText("Select two cards; incorrect pairs can be retried.", width / 2, 87, `${compact ? "7px" : "9px"} 'DM Sans', 'Segoe UI', sans-serif`, "#8fa19b");
-      drawText(`PAIRS MATCHED  ${completedPairs} / ${requiredPairCount}`, 18, 106, "8px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
-
-      const progressWidth = Math.min(110, width * 0.30);
-      const progressX = width - progressWidth - 20;
-      const progress = requiredPairCount > 0 ? completedPairs / requiredPairCount : 0;
-      roundedRectPath(progressX, 102, progressWidth, 8, 4);
-      context.fillStyle = "rgba(141, 202, 189, 0.16)";
+  function drawPairProgress(width, textY, completed, total) {
+    drawText(`PAIRS MATCHED  ${completed} / ${total}`, 18, textY, "8px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
+    const progressWidth = Math.min(110, width * 0.30);
+    const progressX = width - progressWidth - 20;
+    const progress = total > 0 ? completed / total : 0;
+    roundedRectPath(progressX, textY - 4, progressWidth, 8, 4);
+    context.fillStyle = "rgba(141, 202, 189, 0.16)";
+    context.fill();
+    if (progress > 0) {
+      roundedRectPath(progressX, textY - 4, progressWidth * progress, 8, 4);
+      context.fillStyle = "#65e2ca";
       context.fill();
-      if (progress > 0) {
-        roundedRectPath(progressX, 102, progressWidth * progress, 8, 4);
-        context.fillStyle = "#65e2ca";
-        context.fill();
-      }
-    } else {
-      drawText("MATCH NAMES WITH THEIR SYMBOL OR PROPERTY", width / 2, 53, `${compact ? "10px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
-      drawText(
-        "Select two cards to check your match. Deselect a pair to retry.",
-        width / 2,
-        75,
-        `${compact ? "7px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
-        "#a9bbb4"
-      );
     }
+  }
 
+  function drawCardsInArea(width, height, area, compact) {
     if (!cardRenderer) {
       drawText("Card renderer is unavailable.", width / 2, height / 2, "12px 'DM Sans', 'Segoe UI', sans-serif", "#ffad91");
       return;
     }
 
-    const area = {
-      x: 18,
-      y: training ? 118 : 88,
-      width: width - 36,
-      height: height - (training ? 190 : 160),
-    };
     cardLayout = cardRenderer.renderCards(context, previewCards, area, {
       hoveredCardId,
       gap: compact ? 10 : 14,
     });
+  }
+
+  function drawLevel2ChallengeLayout(width, height, compact) {
+    drawText("LEVEL 2 CHALLENGE", width / 2, 51, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText("Match each element name with its symbol or property.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
+    drawPairProgress(width, 96, completedPairs, requiredPairCount);
+    drawText("TIME AND BLOCKER HUD RESERVED FOR LATER", width / 2, 112, `${compact ? "7px" : "9px"} 'DM Mono', Consolas, monospace`, "#8fa19b");
+    drawCardsInArea(width, height, {
+      x: 18,
+      y: 122,
+      width: width - 36,
+      height: height - 194,
+    }, compact);
+  }
+
+  function drawCardPreview(width, height) {
+    const compact = width < 400;
+    if (selectedLevel === 2) {
+      drawLevel2ChallengeLayout(width, height, compact);
+      return;
+    }
+
+    drawText(`LEVEL 1 TRAINING · MATCH ALL ${requiredPairCount} PAIRS`, width / 2, 51, `${compact ? "11px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText("Match each name with its symbol or property. No time limit.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
+    drawText("Select two cards; incorrect pairs can be retried.", width / 2, 87, `${compact ? "7px" : "9px"} 'DM Sans', 'Segoe UI', sans-serif`, "#8fa19b");
+    drawPairProgress(width, 106, completedPairs, requiredPairCount);
+    drawCardsInArea(width, height, {
+      x: 18,
+      y: 118,
+      width: width - 36,
+      height: height - 190,
+    }, compact);
   }
 
   function drawGameState(width, height) {
@@ -323,7 +333,7 @@
       drawButton("PAUSE Ⅱ", "pause", width - 104, 13, 80, 34, false);
       drawCardPreview(width, height);
       drawText("SPACE OR ESC  ·  PAUSE", width / 2, height - 26, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
-      drawButton("LEVEL SELECT", "level-select", 24, height - 58, 126, 36, false);
+      drawButton(selectedLevel === 2 ? "LEVEL MENU" : "LEVEL SELECT", "level-select", 24, height - 58, 126, 36, false);
       return;
     }
 
@@ -531,14 +541,14 @@
           cardRenderer.setCardVisualState(matchedCard, "correct");
         });
         selectedCardIds = [];
+        completedPairs = Math.min(completedPairs + 1, requiredPairCount);
         if (selectedLevel === 1) {
-          completedPairs = Math.min(completedPairs + 1, requiredPairCount);
           completionPending = completedPairs === requiredPairCount;
           status.textContent = completionPending
             ? `${matchingPair.feedback} All ${requiredPairCount} training pairs matched.`
             : `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         } else {
-          status.textContent = matchingPair.feedback;
+          status.textContent = `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         }
       } else {
         [firstCard, secondCard].forEach((incorrectCard) => {
