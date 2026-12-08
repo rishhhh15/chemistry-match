@@ -78,6 +78,7 @@
   let state = STATES.MENU;
   let selectedLevel = null;
   let previewCards = [];
+  let selectedCardIds = [];
   let cardLayout = [];
   let hoveredCardId = null;
   let elapsedTime = 0;
@@ -109,17 +110,15 @@
 
   function createPreviewCards() {
     previewCards = [];
+    selectedCardIds = [];
     hoveredCardId = null;
     if (!elementDatabase || !cardRenderer) return;
 
-    const canvasWidth = canvas.getBoundingClientRect().width;
-    const elementCount = canvasWidth < 320 ? 1 : canvasWidth < 520 ? 2 : 3;
-    const elements = elementDatabase.getRandomElements(elementCount);
+    const elements = elementDatabase.getRandomElements(3);
     elements.forEach((element, index) => {
       const symbolState = index === 1 ? "matched" : "normal";
       previewCards.push(cardRenderer.createSymbolCard(element, symbolState));
-      const propertyState = index === 0 ? "selected" : "normal";
-      previewCards.push(cardRenderer.createPropertyCard(element, 0, propertyState));
+      previewCards.push(cardRenderer.createPropertyCard(element, 0));
     });
   }
 
@@ -249,9 +248,9 @@
 
   function drawCardPreview(width, height) {
     const compact = width < 400;
-    drawText("MATCHING CARD PREVIEW", width / 2, 53, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText("SELECT UP TO TWO CARDS", width / 2, 53, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText(
-      "Visual states only — no matching logic is active.",
+      "Selection only — matches are not checked yet.",
       width / 2,
       75,
       `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
@@ -383,6 +382,7 @@
     if (state !== STATES.MENU && !transitionTo(STATES.MENU)) return false;
     selectedLevel = null;
     previewCards = [];
+    selectedCardIds = [];
     hoveredCardId = null;
     trainingLevel.classList.remove("is-selected");
     challengeLevel.classList.remove("is-selected");
@@ -394,12 +394,14 @@
     if (state === STATES.PLAYING || state === STATES.PAUSED) {
       selectedLevel = null;
       previewCards = [];
+      selectedCardIds = [];
       hoveredCardId = null;
       return transitionTo(STATES.LEVEL_SELECT);
     }
     if (state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
       selectedLevel = null;
       previewCards = [];
+      selectedCardIds = [];
       hoveredCardId = null;
       return transitionTo(STATES.LEVEL_SELECT);
     }
@@ -419,6 +421,38 @@
     const changed = transitionTo(STATES.PLAYING);
     if (changed) canvas.focus({ preventScroll: true });
     return changed;
+  }
+
+  function selectCardById(cardId) {
+    if (state !== STATES.PLAYING) return false;
+    const card = previewCards.find((previewCard) => previewCard.id === cardId);
+    if (!card) return false;
+
+    const selectedIndex = selectedCardIds.indexOf(cardId);
+    if (selectedIndex !== -1) {
+      selectedCardIds.splice(selectedIndex, 1);
+      cardRenderer.setCardVisualState(card, "normal");
+      status.textContent = `Card deselected. ${selectedCardIds.length} of 2 cards selected.`;
+      render();
+      return true;
+    }
+
+    if (card.available === false || card.state === "matched") {
+      status.textContent = "That card is matched or unavailable and cannot be selected.";
+      return false;
+    }
+    if (selectedCardIds.length >= 2) {
+      status.textContent = "Two cards are already selected. Deselect one before choosing another.";
+      return false;
+    }
+
+    selectedCardIds.push(cardId);
+    cardRenderer.setCardVisualState(card, "selected");
+    status.textContent = selectedCardIds.length === 2
+      ? "Two cards selected. Matching is not checked yet."
+      : "One of two cards selected. Select another card or select this card again to deselect.";
+    render();
+    return true;
   }
 
   function pause() {
@@ -482,9 +516,17 @@
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
     const hit = hitAreas.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
-    if (!hit) return;
-    event.preventDefault();
-    handleCanvasAction(hit.action);
+    if (hit) {
+      event.preventDefault();
+      handleCanvasAction(hit.action);
+      return;
+    }
+
+    const cardHit = cardLayout.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+    if (cardHit) {
+      event.preventDefault();
+      selectCardById(cardHit.cardId);
+    }
   }
 
   function openHowTo() {
@@ -531,10 +573,7 @@
   });
   canvas.addEventListener("pointerdown", handlePointerDown);
   window.addEventListener("keydown", handleKeyDown);
-  window.addEventListener("resize", () => {
-    if (state === STATES.PLAYING) createPreviewCards();
-    render();
-  });
+  window.addEventListener("resize", render);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") previousFrameTime = null;
   });
@@ -557,6 +596,7 @@
     cards: cardRenderer,
     getState: () => state,
     getLevel: () => selectedLevel,
+    getSelectedCardIds: () => selectedCardIds.slice(),
     transitionTo,
     selectLevel,
     pause,

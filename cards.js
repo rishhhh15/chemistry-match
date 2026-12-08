@@ -43,8 +43,10 @@
       symbol: element.symbol,
       name: element.name,
       atomicNumber: element.atomicNumber,
+      available: state !== "matched",
       state,
-      hoverProgress: 0,
+      hoverProgress: state === "hovered" ? 1 : 0,
+      selectionProgress: state === "selected" ? 1 : 0,
     };
   }
 
@@ -61,8 +63,10 @@
       id: `property-${element.atomicNumber}-${propertyIndex}`,
       type: "property",
       text,
+      available: state !== "matched",
       state,
-      hoverProgress: 0,
+      hoverProgress: state === "hovered" ? 1 : 0,
+      selectionProgress: state === "selected" ? 1 : 0,
     };
   }
 
@@ -79,10 +83,13 @@
     if (!Array.isArray(cards)) throw new TypeError("Cards must be provided as an array.");
     const blend = 1 - Math.exp(-Math.max(0, deltaTime) * 14);
     cards.forEach((card) => {
-      if (card.state !== "normal") return;
-      const target = card.id === hoveredCardId ? 1 : 0;
-      card.hoverProgress += (target - card.hoverProgress) * blend;
-      if (Math.abs(target - card.hoverProgress) < 0.01) card.hoverProgress = target;
+      const hoverTarget = card.state === "normal" && card.id === hoveredCardId ? 1 : 0;
+      card.hoverProgress += (hoverTarget - card.hoverProgress) * blend;
+      if (Math.abs(hoverTarget - card.hoverProgress) < 0.01) card.hoverProgress = hoverTarget;
+
+      const selectionTarget = card.state === "selected" ? 1 : 0;
+      card.selectionProgress += (selectionTarget - card.selectionProgress) * blend;
+      if (Math.abs(selectionTarget - card.selectionProgress) < 0.01) card.selectionProgress = selectionTarget;
     });
   }
 
@@ -119,7 +126,8 @@
   function drawCardBase(context, card, rect, visualState) {
     const style = STYLES[visualState];
     const hoverProgress = card.state === "normal" ? card.hoverProgress : 0;
-    const lift = hoverProgress * 3;
+    const selectionProgress = card.selectionProgress || 0;
+    const lift = hoverProgress * 3 + selectionProgress * 2;
     const x = rect.x;
     const y = rect.y - lift;
     const width = rect.width;
@@ -127,7 +135,7 @@
 
     context.save();
     context.shadowColor = style.glow;
-    context.shadowBlur = 5 + hoverProgress * 13 + (visualState === "selected" ? 7 : 0);
+    context.shadowBlur = 5 + hoverProgress * 13 + selectionProgress * 14 + (visualState === "selected" ? 7 : 0);
     roundedRectPath(context, x, y, width, height, 12);
     context.fillStyle = style.fill;
     context.fill();
@@ -217,7 +225,7 @@
     if (cards.length === 0) return [];
 
     const gap = options.gap === undefined ? 14 : options.gap;
-    const minCardWidth = options.minCardWidth === undefined ? 128 : options.minCardWidth;
+    const minCardWidth = options.minCardWidth === undefined ? 104 : options.minCardWidth;
     const maxCardWidth = options.maxCardWidth === undefined ? 210 : options.maxCardWidth;
     const maxCardHeight = options.maxCardHeight === undefined ? 136 : options.maxCardHeight;
     const preferredColumns = cards.length <= 2 ? cards.length : cards.length <= 9 ? 3 : cards.length <= 16 ? 4 : 5;
@@ -251,9 +259,12 @@
     const layout = layoutCards(cards, area, options);
     layout.forEach((rect, index) => {
       const card = cards[index];
-      const isHovered = card.state === "normal" && (card.id === options.hoveredCardId || card.hoverProgress > 0.01);
-      const visualState = isHovered
-        ? "hovered"
+      const visualState = card.state === "normal"
+        ? card.selectionProgress > 0.01
+          ? "selected"
+          : card.id === options.hoveredCardId || card.hoverProgress > 0.01
+            ? "hovered"
+            : "normal"
         : card.state;
       if (card.type === "symbol") renderSymbolCard(context, card, rect, { visualState });
       else if (card.type === "property") renderPropertyCard(context, card, rect, { visualState });

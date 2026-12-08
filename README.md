@@ -15,8 +15,9 @@ without replacement.
 The standalone `cards.js` module creates and renders element-symbol and
 element-property cards from the database. Its Canvas layout responds to card
 count and available size, and supports normal, hovered, selected, and matched
-visual states. The PLAYING screen is a design preview only; card clicks do not
-perform matching.
+visual states. The PLAYING screen accepts pointer selection of up to two
+available cards, and clicking a selected card again deselects it. This phase
+does not validate matches or award scores.
 
 The engine currently provides menu, instructions, level selection, playing,
 paused, level-complete, and game-over states. Chemistry matching, scoring,
