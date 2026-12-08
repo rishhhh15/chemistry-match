@@ -19,7 +19,7 @@ selected, correct, incorrect, and matched visual states. Its shared match
 validator checks symbol/name and name/property pairs against the element
 database, rejects duplicate or unavailable cards, and gives brief feedback.
 Correct pairs become matched and unavailable; incorrect pairs can be deselected
-and retried. Scoring and collision consequences are not implemented.
+and retried. Collision detection does not apply gameplay penalties.
 Level 1 Training presents three pairs with both match types, tracks completed
 pairs, and opens a completion screen when all three are correct. It has no time
 limit or moving blockers.
@@ -35,8 +35,11 @@ reaching zero shows a time-up screen with retry and level-menu options. The
 countdown changes to a warning color for its final 15 seconds.
 
 The engine currently provides menu, instructions, level selection, playing,
-paused, level-complete, and game-over states. Level 1 remains untimed. Scoring
-and collision effects are not implemented.
+paused, level-complete, and game-over states. Level 1 remains untimed. The HUD
+shows matched pairs, total pairs, and the active level's points. Each unique
+correct pair adds 100 points; Level 1 and Level 2 scores are tracked separately
+and reset when that level is started again. Collision effects and score
+penalties are not implemented.
 
 ## Run locally
 

@@ -59,6 +59,7 @@
     2: Object.freeze({ number: 2, name: "CHALLENGE", description: "Timed challenge" }),
   });
   const LEVEL_2_TIME_LIMIT_SECONDS = 90;
+  const POINTS_PER_MATCHED_PAIR = 100;
   const TRANSITIONS = Object.freeze({
     MENU: Object.freeze([STATES.INSTRUCTIONS, STATES.LEVEL_SELECT]),
     INSTRUCTIONS: Object.freeze([STATES.MENU]),
@@ -81,6 +82,8 @@
   let previewCards = [];
   let completedPairs = 0;
   let requiredPairCount = 0;
+  const levelScores = { 1: 0, 2: 0 };
+  const scoredPairKeys = new Set();
   let completionPending = false;
   let selectedCardIds = [];
   let cardLayout = [];
@@ -140,6 +143,8 @@
     previewCards = [];
     completedPairs = 0;
     requiredPairCount = 0;
+    if (selectedLevel !== null) levelScores[selectedLevel] = 0;
+    scoredPairKeys.clear();
     completionPending = false;
     blockerMotionTime = 0;
     level2TimeRemaining = null;
@@ -286,8 +291,9 @@
     drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
   }
 
-  function drawPairProgress(width, textY, completed, total) {
+  function drawPairProgress(width, textY, completed, total, score) {
     drawText(`PAIRS MATCHED  ${completed} / ${total}`, 18, textY, "8px 'DM Mono', Consolas, monospace", "#65e2ca", "left");
+    drawText(`SCORE  ${String(score).padStart(3, "0")}`, width / 2, textY, "8px 'DM Mono', Consolas, monospace", "#c6ed82");
     const progressWidth = Math.min(110, width * 0.30);
     const progressX = width - progressWidth - 20;
     const progress = total > 0 ? completed / total : 0;
@@ -436,7 +442,7 @@
   function drawLevel2ChallengeLayout(width, height, compact) {
     drawText("LEVEL 2 CHALLENGE", width / 2, 51, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText("Match each element name with its symbol or property.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
-    drawPairProgress(width, 96, completedPairs, requiredPairCount);
+    drawPairProgress(width, 96, completedPairs, requiredPairCount, levelScores[2]);
     drawLevel2Timer(width, compact);
     drawLevel2Blockers(width, compact);
     drawCardsInArea(width, height, {
@@ -457,7 +463,7 @@
     drawText(`LEVEL 1 TRAINING · MATCH ALL ${requiredPairCount} PAIRS`, width / 2, 51, `${compact ? "11px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText("Match each name with its symbol or property. No time limit.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
     drawText("Select two cards; incorrect pairs can be retried.", width / 2, 87, `${compact ? "7px" : "9px"} 'DM Sans', 'Segoe UI', sans-serif`, "#8fa19b");
-    drawPairProgress(width, 106, completedPairs, requiredPairCount);
+    drawPairProgress(width, 106, completedPairs, requiredPairCount, levelScores[1]);
     drawCardsInArea(width, height, {
       x: 18,
       y: 118,
@@ -495,7 +501,7 @@
     if (state === STATES.LEVEL_COMPLETE) {
       drawText(selectedLevel === 1 ? "TRAINING COMPLETE" : "LEVEL COMPLETE", width / 2, height * 0.36, "700 27px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
       drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#65e2ca");
-      drawText("All pairs are complete. Great work!", width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawText(`SCORE ${levelScores[selectedLevel]}  ·  All pairs complete!`, width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
       drawButton("RETURN TO LEVEL MENU", "level-select", width / 2 - 110, height * 0.60, 220, 42, true);
       drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
       return;
@@ -504,7 +510,7 @@
     if (selectedLevel === 2 && level2TimeRemaining === 0) {
       drawText("TIME'S UP", width / 2, height * 0.36, "700 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#ffad91");
       drawText(`${completedPairs} / ${requiredPairCount} PAIRS MATCHED`, width / 2, height * 0.45, "12px 'DM Mono', Consolas, monospace", "#f0f3ef");
-      drawText("The challenge clock reached zero.", width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawText(`SCORE ${levelScores[2]}  ·  The challenge clock reached zero.`, width / 2, height * 0.52, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
       drawButton("TRY LEVEL 2 AGAIN", "select-2", width / 2 - 110, height * 0.60, 220, 42, true);
       drawButton("LEVEL MENU", "level-select", width / 2 - 84, height * 0.60 + 54, 168, 38, false);
       return;
@@ -597,11 +603,11 @@
       status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
     } else if (state === STATES.LEVEL_COMPLETE) {
       const level = LEVELS[selectedLevel];
-      canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Return to the level menu or main menu.`);
-      status.textContent = `Level ${level.number} ${level.name} complete. ${completedPairs} pairs matched.`;
+      canvas.setAttribute("aria-label", `Level ${level.number} ${level.name} complete. ${completedPairs} of ${requiredPairCount} pairs matched. Score ${levelScores[selectedLevel]}. Return to the level menu or main menu.`);
+      status.textContent = `Level ${level.number} ${level.name} complete. ${completedPairs} pairs matched. Score: ${levelScores[selectedLevel]}.`;
     } else if (selectedLevel === 2 && level2TimeRemaining === 0) {
-      canvas.setAttribute("aria-label", `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Select Try Level 2 Again or Level Menu.`);
-      status.textContent = `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched.`;
+      canvas.setAttribute("aria-label", `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score ${levelScores[2]}. Select Try Level 2 Again or Level Menu.`);
+      status.textContent = `Time is up. ${completedPairs} of ${requiredPairCount} Level 2 pairs matched. Score: ${levelScores[2]}.`;
     } else {
       status.textContent = "Game over state. Game over logic is not implemented yet.";
     }
@@ -706,22 +712,32 @@
       const matchingPair = cardRenderer.validateMatch(firstCard, secondCard);
 
       if (matchingPair.isMatch) {
+        const pairKey = [firstCard.id, secondCard.id].sort().join("|");
+        if (scoredPairKeys.has(pairKey)) {
+          selectedCardIds = [];
+          status.textContent = "This pair has already been counted.";
+          render();
+          return false;
+        }
+        scoredPairKeys.add(pairKey);
         [firstCard, secondCard].forEach((matchedCard) => {
           matchedCard.available = false;
           cardRenderer.setCardVisualState(matchedCard, "correct");
         });
         selectedCardIds = [];
         completedPairs = Math.min(completedPairs + 1, requiredPairCount);
+        levelScores[selectedLevel] += POINTS_PER_MATCHED_PAIR;
+        const scoreFeedback = `Score: ${levelScores[selectedLevel]}.`;
         if (selectedLevel === 1) {
           completionPending = completedPairs === requiredPairCount;
           status.textContent = completionPending
-            ? `${matchingPair.feedback} All ${requiredPairCount} training pairs matched.`
-            : `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
+            ? `${matchingPair.feedback} ${scoreFeedback} All ${requiredPairCount} training pairs matched.`
+            : `${matchingPair.feedback} ${scoreFeedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         } else {
           completionPending = completedPairs === requiredPairCount;
           status.textContent = completionPending
-            ? `${matchingPair.feedback} All ${requiredPairCount} challenge pairs matched.`
-            : `${matchingPair.feedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
+            ? `${matchingPair.feedback} ${scoreFeedback} All ${requiredPairCount} challenge pairs matched.`
+            : `${matchingPair.feedback} ${scoreFeedback} Progress: ${completedPairs} of ${requiredPairCount} pairs.`;
         }
       } else {
         [firstCard, secondCard].forEach((incorrectCard) => {
@@ -892,6 +908,10 @@
     getState: () => state,
     getLevel: () => selectedLevel,
     getLevel2TimeRemaining: () => selectedLevel === 2 ? level2TimeRemaining : null,
+    getScore: () => selectedLevel === null ? null : levelScores[selectedLevel],
+    getProgress: () => selectedLevel === null
+      ? null
+      : Object.freeze({ matchedPairs: completedPairs, totalPairs: requiredPairCount }),
     getSelectedCardIds: () => selectedCardIds.slice(),
     getPlayerInteractionBounds: () => {
       if (state !== STATES.PLAYING || selectedLevel !== 2) return null;
