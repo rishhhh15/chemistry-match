@@ -86,6 +86,7 @@
   let hoveredCardId = null;
   let elapsedTime = 0;
   let playingTime = 0;
+  let blockerMotionTime = 0;
   let previousFrameTime = null;
   let frameCount = 0;
   let lastDeltaTime = 0;
@@ -106,6 +107,7 @@
   function update(deltaTime) {
     elapsedTime += deltaTime;
     if (state === STATES.PLAYING) playingTime += deltaTime;
+    if (state === STATES.PLAYING && selectedLevel === 2) blockerMotionTime += deltaTime;
     if (cardRenderer && previewCards.length > 0) {
       cardRenderer.updateCardTransitions(previewCards, hoveredCardId, deltaTime);
     }
@@ -124,6 +126,7 @@
     completedPairs = 0;
     requiredPairCount = 0;
     completionPending = false;
+    blockerMotionTime = 0;
     selectedCardIds = [];
     hoveredCardId = null;
     if (!elementDatabase || !cardRenderer) return;
@@ -292,16 +295,64 @@
     });
   }
 
+  function getLevel2BlockerBounds(width, compact = width < 400) {
+    const margin = 18;
+    const blockerWidth = compact ? 30 : 42;
+    const blockerHeight = compact ? 7 : 9;
+    const travelDistance = Math.max(0, width - margin * 2 - blockerWidth);
+    const motionTime = reduceMotion ? 0 : blockerMotionTime;
+    return [0, 1].map((index) => {
+      const progress = 0.5 + 0.5 * Math.sin(motionTime * 0.8 + index * Math.PI);
+      return {
+        x: margin + travelDistance * progress,
+        y: (compact ? 117 : 118) + index * (compact ? 12 : 14),
+        width: blockerWidth,
+        height: blockerHeight,
+      };
+    });
+  }
+
+  function drawLevel2Blockers(width, compact) {
+    const blockers = getLevel2BlockerBounds(width, compact);
+    context.save();
+    context.setLineDash([3, 5]);
+    context.strokeStyle = "rgba(255, 173, 145, 0.22)";
+    blockers.forEach((blocker) => {
+      const centerY = blocker.y + blocker.height / 2;
+      context.beginPath();
+      context.moveTo(18 + blocker.width / 2, centerY);
+      context.lineTo(width - 18 - blocker.width / 2, centerY);
+      context.stroke();
+    });
+    context.restore();
+
+    blockers.forEach((blocker) => {
+      context.save();
+      context.shadowColor = "rgba(255, 125, 111, 0.45)";
+      context.shadowBlur = 9;
+      roundedRectPath(blocker.x, blocker.y, blocker.width, blocker.height, blocker.height / 2);
+      context.fillStyle = "#ffad91";
+      context.fill();
+      context.shadowBlur = 0;
+      context.fillStyle = "#25343a";
+      context.beginPath();
+      context.arc(blocker.x + blocker.width / 2, blocker.y + blocker.height / 2, blocker.height * 0.2, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    });
+  }
+
   function drawLevel2ChallengeLayout(width, height, compact) {
     drawText("LEVEL 2 CHALLENGE", width / 2, 51, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
     drawText("Match each element name with its symbol or property.", width / 2, 70, `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`, "#a9bbb4");
     drawPairProgress(width, 96, completedPairs, requiredPairCount);
-    drawText("TIME AND BLOCKER HUD RESERVED FOR LATER", width / 2, 112, `${compact ? "7px" : "9px"} 'DM Mono', Consolas, monospace`, "#8fa19b");
+    drawText("MOVING BLOCKERS · NO TIMER OR COLLISION EFFECTS YET", width / 2, 112, `${compact ? "7px" : "9px"} 'DM Mono', Consolas, monospace`, "#8fa19b");
+    drawLevel2Blockers(width, compact);
     drawCardsInArea(width, height, {
       x: 18,
-      y: 122,
+      y: 144,
       width: width - 36,
-      height: height - 194,
+      height: height - 216,
     }, compact);
   }
 
@@ -705,6 +756,13 @@
     getState: () => state,
     getLevel: () => selectedLevel,
     getSelectedCardIds: () => selectedCardIds.slice(),
+    getBlockerBounds: () => {
+      if (state !== STATES.PLAYING || selectedLevel !== 2) return Object.freeze([]);
+      const width = canvas.getBoundingClientRect().width;
+      return Object.freeze(
+        getLevel2BlockerBounds(width, width < 400).map((bounds) => Object.freeze(bounds))
+      );
+    },
     transitionTo,
     selectLevel,
     pause,
