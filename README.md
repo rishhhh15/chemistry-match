@@ -12,10 +12,15 @@ Use `ChemistryElements.getElementByAtomicNumber(number)`,
 are expressed in unified atomic mass units (`u`); random selections are made
 without replacement.
 
+The standalone `cards.js` module creates and renders element-symbol and
+element-property cards from the database. Its Canvas layout responds to card
+count and available size, and supports normal, hovered, selected, and matched
+visual states. The PLAYING screen is a design preview only; card clicks do not
+perform matching.
+
 The engine currently provides menu, instructions, level selection, playing,
-paused, level-complete, and game-over states. Playing renders a placeholder
-screen only; chemistry matching, moving blockers, and collision mechanics are
-not implemented yet.
+paused, level-complete, and game-over states. Chemistry matching, scoring,
+moving blockers, and collision mechanics are not implemented yet.
 
 ## Run locally
 

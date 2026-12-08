@@ -6,7 +6,7 @@
       symbol: "H",
       standardAtomicMass: 1.008,
       category: "nonmetal",
-      properties: ["Gas at room temperature", "Usually forms diatomic H₂ molecules"],
+      properties: ["Gas at room temperature", "Usually forms diatomic molecules"],
       description: "The lightest element and the most abundant element in the universe; hydrogen is found in water and stars.",
     },
     {
@@ -60,7 +60,7 @@
       symbol: "N",
       standardAtomicMass: 14.007,
       category: "nonmetal",
-      properties: ["Colorless gas at room temperature", "Makes up about 78% of Earth's dry atmosphere as N₂"],
+      properties: ["Colorless gas at room temperature", "Makes up about 78% of Earth's dry atmosphere"],
       description: "Nitrogen is essential to proteins and DNA; atmospheric nitrogen gas is relatively unreactive because of its strong triple bond.",
     },
     {
@@ -69,7 +69,7 @@
       symbol: "O",
       standardAtomicMass: 15.999,
       category: "nonmetal",
-      properties: ["O₂ is a colorless gas at room temperature", "Supports combustion but is not itself flammable"],
+      properties: ["Colorless gas at room temperature", "Supports combustion but is not itself flammable"],
       description: "Oxygen is needed for aerobic respiration and combines with many elements to form oxides.",
     },
     {

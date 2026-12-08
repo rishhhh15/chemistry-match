@@ -12,6 +12,7 @@
   const challengeLevel = document.querySelector(".challenge-card");
   const levelButtons = document.querySelectorAll(".level-select-button");
   const elementDatabase = window.ChemistryElements;
+  const cardRenderer = window.ChemistryMatchCards;
 
   if (
     !(canvas instanceof HTMLCanvasElement) ||
@@ -33,6 +34,9 @@
 
   if (!elementDatabase) {
     console.error("Chemistry Match could not load its element database.");
+  }
+  if (!cardRenderer) {
+    console.error("Chemistry Match could not load its Canvas card renderer.");
   }
 
   const context = canvas.getContext("2d");
@@ -73,6 +77,9 @@
   const hitAreas = [];
   let state = STATES.MENU;
   let selectedLevel = null;
+  let previewCards = [];
+  let cardLayout = [];
+  let hoveredCardId = null;
   let elapsedTime = 0;
   let playingTime = 0;
   let previousFrameTime = null;
@@ -95,6 +102,25 @@
   function update(deltaTime) {
     elapsedTime += deltaTime;
     if (state === STATES.PLAYING) playingTime += deltaTime;
+    if (cardRenderer && previewCards.length > 0) {
+      cardRenderer.updateCardTransitions(previewCards, hoveredCardId, deltaTime);
+    }
+  }
+
+  function createPreviewCards() {
+    previewCards = [];
+    hoveredCardId = null;
+    if (!elementDatabase || !cardRenderer) return;
+
+    const canvasWidth = canvas.getBoundingClientRect().width;
+    const elementCount = canvasWidth < 320 ? 1 : canvasWidth < 520 ? 2 : 3;
+    const elements = elementDatabase.getRandomElements(elementCount);
+    elements.forEach((element, index) => {
+      const symbolState = index === 1 ? "matched" : "normal";
+      previewCards.push(cardRenderer.createSymbolCard(element, symbolState));
+      const propertyState = index === 0 ? "selected" : "normal";
+      previewCards.push(cardRenderer.createPropertyCard(element, 0, propertyState));
+    });
   }
 
   function roundedRectPath(x, y, width, height, radius) {
@@ -221,6 +247,29 @@
     drawButton("BACK TO MENU", "menu", 24, height - 57, 126, 36, false);
   }
 
+  function drawCardPreview(width, height) {
+    const compact = width < 400;
+    drawText("MATCHING CARD PREVIEW", width / 2, 53, `${compact ? "12px" : "15px"} 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
+    drawText(
+      "Visual states only — no matching logic is active.",
+      width / 2,
+      75,
+      `${compact ? "8px" : "10px"} 'DM Sans', 'Segoe UI', sans-serif`,
+      "#a9bbb4"
+    );
+
+    if (!cardRenderer) {
+      drawText("Card renderer is unavailable.", width / 2, height / 2, "12px 'DM Sans', 'Segoe UI', sans-serif", "#ffad91");
+      return;
+    }
+
+    const area = { x: 18, y: 88, width: width - 36, height: height - 160 };
+    cardLayout = cardRenderer.renderCards(context, previewCards, area, {
+      hoveredCardId,
+      gap: compact ? 10 : 14,
+    });
+  }
+
   function drawGameState(width, height) {
     drawBackground(width, height);
     const level = LEVELS[selectedLevel];
@@ -228,9 +277,7 @@
 
     if (state === STATES.PLAYING) {
       drawButton("PAUSE Ⅱ", "pause", width - 104, 13, 80, 34, false);
-      drawText("ENGINE READY", width / 2, height * 0.40, "700 30px 'Space Grotesk', 'Segoe UI', sans-serif", "#f0f3ef");
-      drawText("Your level is selected.", width / 2, height * 0.50, "600 16px 'DM Sans', 'Segoe UI', sans-serif", "#c6ed82");
-      drawText("Canvas game states are ready for future matching gameplay.", width / 2, height * 0.57, "12px 'DM Sans', 'Segoe UI', sans-serif", "#a9bbb4");
+      drawCardPreview(width, height);
       drawText("SPACE OR ESC  ·  PAUSE", width / 2, height - 26, "10px 'DM Mono', Consolas, monospace", "#8fa19b");
       drawButton("LEVEL SELECT", "level-select", 24, height - 58, 126, 36, false);
       return;
@@ -262,6 +309,7 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     context.clearRect(0, 0, width, height);
     hitAreas.length = 0;
+    cardLayout.length = 0;
 
     if (state === STATES.MENU || state === STATES.INSTRUCTIONS) {
       drawBackground(width, height);
@@ -316,8 +364,8 @@
       status.textContent = "Select Level 1 Training or Level 2 Challenge. Matching gameplay is not implemented yet.";
     } else if (state === STATES.PLAYING) {
       const level = LEVELS[selectedLevel];
-      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Canvas engine ready. Press Space or Escape to pause.`);
-      status.textContent = `Level ${level.number}, ${level.name} selected. The Canvas engine is ready; matching gameplay comes in a future phase.`;
+      canvas.setAttribute("aria-label", `Level ${level.number}, ${level.name}. Canvas card design preview with symbol and property cards. Matching is not active. Press Space or Escape to pause.`);
+      status.textContent = `Level ${level.number}, ${level.name} selected. Symbol and property cards are shown as a visual preview; matching is not active.`;
     } else if (state === STATES.PAUSED) {
       canvas.setAttribute("aria-label", "Game paused. Press Space or Escape, or select Resume.");
       status.textContent = "Game paused. Resume with Space, Escape, or the Resume button.";
@@ -334,6 +382,8 @@
     if (dialog.open) dialog.close();
     if (state !== STATES.MENU && !transitionTo(STATES.MENU)) return false;
     selectedLevel = null;
+    previewCards = [];
+    hoveredCardId = null;
     trainingLevel.classList.remove("is-selected");
     challengeLevel.classList.remove("is-selected");
     startButton.focus();
@@ -343,10 +393,14 @@
   function returnToLevelSelect() {
     if (state === STATES.PLAYING || state === STATES.PAUSED) {
       selectedLevel = null;
+      previewCards = [];
+      hoveredCardId = null;
       return transitionTo(STATES.LEVEL_SELECT);
     }
     if (state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
       selectedLevel = null;
+      previewCards = [];
+      hoveredCardId = null;
       return transitionTo(STATES.LEVEL_SELECT);
     }
     return false;
@@ -359,6 +413,7 @@
     if (state !== STATES.LEVEL_SELECT) return false;
 
     selectedLevel = level.number;
+    createPreviewCards();
     trainingLevel.classList.toggle("is-selected", level.number === 1);
     challengeLevel.classList.toggle("is-selected", level.number === 2);
     const changed = transitionTo(STATES.PLAYING);
@@ -415,7 +470,9 @@
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
     const hit = hitAreas.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
+    const cardHit = cardLayout.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
     hoveredAction = hit ? hit.action : null;
+    hoveredCardId = cardHit ? cardHit.cardId : null;
     canvas.style.cursor = hit ? "pointer" : "default";
   }
 
@@ -469,11 +526,15 @@
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerleave", () => {
     hoveredAction = null;
+    hoveredCardId = null;
     canvas.style.cursor = "default";
   });
   canvas.addEventListener("pointerdown", handlePointerDown);
   window.addEventListener("keydown", handleKeyDown);
-  window.addEventListener("resize", render);
+  window.addEventListener("resize", () => {
+    if (state === STATES.PLAYING) createPreviewCards();
+    render();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") previousFrameTime = null;
   });
@@ -493,6 +554,7 @@
   window.ChemistryMatchEngine = Object.freeze({
     states: STATES,
     elements: elementDatabase,
+    cards: cardRenderer,
     getState: () => state,
     getLevel: () => selectedLevel,
     transitionTo,
