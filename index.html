@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f2f7f6">
+    <title>Chemistry Match</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-heading">
+        <p class="eyebrow">A learning game</p>
+        <h1>Chemistry Match</h1>
+      </header>
+
+      <section class="game-frame" aria-label="Game screen">
+        <canvas
+          id="game-canvas"
+          width="960"
+          height="540"
+          role="img"
+          aria-label="Chemistry Match game screen. The game is being prepared."
+        >
+          Your browser does not support the HTML canvas.
+        </canvas>
+      </section>
+      <p class="game-caption" id="canvas-status" role="status" aria-live="polite">
+        Preparing the game screen…
+      </p>
+    </main>
+  </body>
+</html>
