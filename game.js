@@ -122,11 +122,15 @@
   let level2TimeRemaining = null;
   let playerPointerPosition = null;
   let blockerCollisionDetected = false;
+  let blockerFeedbackRemaining = 0;
+  let blockerFeedbackBounds = null;
   let previousFrameTime = null;
   let frameCount = 0;
   let lastDeltaTime = 0;
   let animationFrameId = null;
   let hoveredAction = null;
+  let keyboardFocusId = null;
+  let keyboardNavigationActive = false;
   let pointerInputBlockedUntil = 0;
   let audioContext = null;
   let audioMasterGain = null;
@@ -268,6 +272,7 @@
   function update(deltaTime, timerDeltaTime) {
     elapsedTime += deltaTime;
     stateTransitionRemaining = Math.max(0, stateTransitionRemaining - deltaTime);
+    blockerFeedbackRemaining = Math.max(0, blockerFeedbackRemaining - deltaTime);
     if (state === STATES.PLAYING) playingTime += deltaTime;
     if (state === STATES.PLAYING && selectedLevel === 2 && !completionPending) {
       level2TimeRemaining = Math.max(0, level2TimeRemaining - timerDeltaTime);
@@ -277,7 +282,7 @@
         return;
       }
       blockerMotionTime += deltaTime;
-      blockerCollisionDetected = detectBlockerCollision();
+      updateBlockerCollisionState();
     } else {
       blockerCollisionDetected = false;
     }
@@ -305,6 +310,8 @@
     level2TimeRemaining = null;
     playerPointerPosition = null;
     blockerCollisionDetected = false;
+    blockerFeedbackRemaining = 0;
+    blockerFeedbackBounds = null;
     selectedCardIds = [];
     hoveredCardId = null;
     if (!elementDatabase || !cardRenderer) return;
@@ -577,6 +584,16 @@
       .some((blockerBounds) => aabbIntersects(playerBounds, blockerBounds));
   }
 
+  function updateBlockerCollisionState() {
+    const wasColliding = blockerCollisionDetected;
+    blockerCollisionDetected = detectBlockerCollision();
+    if (blockerCollisionDetected && !wasColliding) {
+      blockerFeedbackRemaining = 1.1;
+      blockerFeedbackBounds = getPlayerInteractionBounds();
+      status.textContent = "Blocker contact. No time or score is deducted; move clear of the track.";
+    }
+  }
+
   function updatePlayerInteractionPosition(x, y) {
     if (state !== STATES.PLAYING || selectedLevel !== 2) {
       playerPointerPosition = null;
@@ -584,7 +601,7 @@
       return;
     }
     playerPointerPosition = { x, y };
-    blockerCollisionDetected = detectBlockerCollision();
+    updateBlockerCollisionState();
   }
 
   function clearPlayerInteractionPosition() {
@@ -609,9 +626,9 @@
     blockers.forEach((blocker) => {
       context.save();
       context.shadowColor = "rgba(255, 125, 111, 0.45)";
-      context.shadowBlur = 9;
+      context.shadowBlur = blockerCollisionDetected ? 18 : 9;
       roundedRectPath(blocker.x, blocker.y, blocker.width, blocker.height, blocker.height / 2);
-      context.fillStyle = "#ffad91";
+      context.fillStyle = blockerCollisionDetected ? "#fff0e7" : "#ffad91";
       context.fill();
       context.shadowBlur = 0;
       context.fillStyle = "#25343a";
@@ -620,6 +637,20 @@
       context.fill();
       context.restore();
     });
+
+  }
+
+  function drawBlockerContactFeedback() {
+    if (blockerFeedbackRemaining <= 0 || !blockerFeedbackBounds) return;
+    const bounds = blockerFeedbackBounds;
+    context.save();
+    context.strokeStyle = "#ffad91";
+    context.lineWidth = 2;
+    context.shadowColor = "#ff7d6f";
+    context.shadowBlur = 12;
+    context.strokeRect(bounds.x - 3, bounds.y - 3, bounds.width + 6, bounds.height + 6);
+    context.restore();
+    drawText("BLOCKER CONTACT", bounds.x + bounds.width / 2, Math.max(12, bounds.y - 11), "8px 'DM Mono', Consolas, monospace", "#ffad91");
   }
 
   function drawLevel2ChallengeLayout(width, height, compact) {
@@ -634,6 +665,7 @@
       width: width - 36,
       height: height - 236,
     }, compact);
+    drawBlockerContactFeedback();
   }
 
   function drawCardPreview(width, height) {
@@ -720,6 +752,84 @@
     drawButton("MAIN MENU", "menu", width / 2 - 84, height * 0.58 + 52, 168, 38, false);
   }
 
+  function getActionAccessibleLabel(action) {
+    const labels = {
+      pause: "Pause game",
+      resume: "Resume game",
+      menu: "Return to main menu",
+      "level-select": "Return to level selection",
+      "continue-level-2": "Continue to Level 2 Challenge",
+      "retry-level": "Retry this level",
+      "select-1": "Select Level 1 Training",
+      "select-2": "Select Level 2 Challenge",
+    };
+    return labels[action] || action;
+  }
+
+  function getCardAccessibleLabel(card) {
+    if (card.type === "symbol") return `Symbol card: ${card.name}, symbol ${card.symbol}, atomic number ${card.atomicNumber}`;
+    if (card.type === "element") return `Element name card: ${card.name}`;
+    return `Property card: ${card.text}`;
+  }
+
+  function getKeyboardTargets() {
+    const cards = cardLayout.flatMap((rect) => {
+      const card = previewCards.find((item) => item.id === rect.cardId);
+      if (!card || card.available === false || card.state === "matched" || card.state === "correct") return [];
+      return [{ id: `card:${card.id}`, kind: "card", targetId: card.id, rect, label: getCardAccessibleLabel(card) }];
+    });
+    const actions = hitAreas.map((rect) => ({
+      id: `action:${rect.action}`,
+      kind: "action",
+      targetId: rect.action,
+      rect,
+      label: getActionAccessibleLabel(rect.action),
+    }));
+    return [...cards, ...actions];
+  }
+
+  function drawKeyboardFocus() {
+    if (!keyboardNavigationActive || !keyboardFocusId) return;
+    const target = getKeyboardTargets().find((item) => item.id === keyboardFocusId);
+    if (!target) return;
+    context.save();
+    context.strokeStyle = "#c6ed82";
+    context.lineWidth = 2;
+    context.shadowColor = "rgba(198, 237, 130, 0.75)";
+    context.shadowBlur = 10;
+    context.strokeRect(target.rect.x - 3, target.rect.y - 3, target.rect.width + 6, target.rect.height + 6);
+    context.restore();
+  }
+
+  function moveKeyboardFocus(direction) {
+    let targets = getKeyboardTargets();
+    if (targets.length === 0) {
+      render();
+      targets = getKeyboardTargets();
+    }
+    if (targets.length === 0) return false;
+    const currentIndex = targets.findIndex((item) => item.id === keyboardFocusId);
+    const nextIndex = currentIndex < 0
+      ? (direction > 0 ? 0 : targets.length - 1)
+      : (currentIndex + direction + targets.length) % targets.length;
+    const target = targets[nextIndex];
+    keyboardFocusId = target.id;
+    keyboardNavigationActive = true;
+    canvas.setAttribute("aria-label", `Keyboard focus: ${target.label}. Press Enter to activate.`);
+    status.textContent = `${target.label}. Press Enter to activate.`;
+    render();
+    return true;
+  }
+
+  function activateKeyboardFocus() {
+    if (!keyboardNavigationActive || !keyboardFocusId) return false;
+    const target = getKeyboardTargets().find((item) => item.id === keyboardFocusId);
+    if (!target) return false;
+    if (target.kind === "card") return selectCardById(target.targetId);
+    handleCanvasAction(target.targetId);
+    return true;
+  }
+
   function render() {
     resizeCanvas();
     const bounds = canvas.getBoundingClientRect();
@@ -738,6 +848,7 @@
     } else {
       drawGameState(width, height);
     }
+    drawKeyboardFocus();
     if (!reduceMotion && stateTransitionRemaining > 0) {
       context.save();
       context.globalAlpha = (stateTransitionRemaining / STATE_TRANSITION_DURATION) * 0.12;
@@ -793,6 +904,11 @@
     hero.classList.toggle("is-engine-active", inEngine);
     canvas.setAttribute("aria-hidden", String(!inEngine));
     canvas.tabIndex = inEngine ? 0 : -1;
+    canvas.setAttribute("role", inEngine ? "application" : "img");
+    if (state !== previousState) {
+      keyboardFocusId = null;
+      keyboardNavigationActive = false;
+    }
 
     if (state === STATES.MENU) {
       canvas.setAttribute("aria-label", "Chemistry Match animated canvas");
@@ -1030,6 +1146,23 @@
 
   function handleKeyDown(event) {
     if (dialog.open) return;
+    if (event.target === canvas && state !== STATES.MENU && state !== STATES.INSTRUCTIONS) {
+      if (["ArrowLeft", "ArrowUp"].includes(event.key)) {
+        event.preventDefault();
+        moveKeyboardFocus(-1);
+        return;
+      }
+      if (["ArrowRight", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        moveKeyboardFocus(1);
+        return;
+      }
+      if ((event.key === "Enter" || event.code === "NumpadEnter") && keyboardNavigationActive) {
+        event.preventDefault();
+        activateKeyboardFocus();
+        return;
+      }
+    }
     if (state === STATES.LEVEL_SELECT && event.target === canvas) {
       if (event.key === "1") {
         event.preventDefault();
@@ -1056,6 +1189,7 @@
 
   function handlePointerMove(event) {
     if (!hero.classList.contains("is-engine-active")) return;
+    keyboardNavigationActive = false;
     const bounds = canvas.getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
@@ -1064,11 +1198,12 @@
     const cardHit = cardLayout.find((area) => x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height);
     hoveredAction = hit ? hit.action : null;
     hoveredCardId = cardHit ? cardHit.cardId : null;
-    canvas.style.cursor = hit ? "pointer" : "default";
+    canvas.style.cursor = blockerCollisionDetected ? "not-allowed" : hit ? "pointer" : "default";
   }
 
   function handlePointerDown(event) {
     if (!hero.classList.contains("is-engine-active")) return;
+    keyboardNavigationActive = false;
     if (performance.now() < pointerInputBlockedUntil) {
       event.preventDefault();
       return;
