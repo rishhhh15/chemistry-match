@@ -108,6 +108,7 @@
   let state = STATES.MENU;
   let selectedLevel = null;
   let previewCards = [];
+  let lastCardOrder = [];
   let completedPairs = 0;
   let requiredPairCount = 0;
   const levelScores = { 1: 0, 2: 0 };
@@ -328,10 +329,8 @@
         previewCards.push(cardRenderer.createElementCard(element));
       }
     });
-    for (let index = previewCards.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [previewCards[index], previewCards[swapIndex]] = [previewCards[swapIndex], previewCards[index]];
-    }
+    cardRenderer.shuffleCards(previewCards, lastCardOrder);
+    lastCardOrder = previewCards.map((card) => card.id);
   }
 
   function findUniquePropertyPair(elements) {

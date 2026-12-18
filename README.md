@@ -53,7 +53,9 @@ Level 1 remains untimed.
   It supports lookup by atomic number, symbol, and name, plus full-list and
   randomized selections without replacement.
 - Canvas-rendered symbol, element-name, and property cards with responsive
-  layout, selection feedback, and correct/incorrect animations.
+  layout, selection feedback, and correct/incorrect animations. Unmatched
+  symbol cards show only the symbol and atomic number; the element name appears
+  after a correct match. All cards are shuffled when a level starts or retries.
 - Centralized game states, pointer and keyboard input, pause/resume, progress,
   scoring, level completion, and timeout handling.
 - Lightweight moving blockers and AABB collision checks in Level 2 only.

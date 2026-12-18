@@ -44,7 +44,6 @@
       id: `symbol-${element.atomicNumber}`,
       type: "symbol",
       symbol: element.symbol,
-      name: element.name,
       atomicNumber: element.atomicNumber,
       available: state !== "matched",
       state,
@@ -266,8 +265,10 @@
     roundedRectPath(context, x + 11, y + 9, 3, 18, 1.5);
     context.fill();
     context.globalAlpha = 1;
-    drawText(context, TYPE_LABELS[card.type], x + 21, y + 18, "500 8px 'DM Mono', Consolas, monospace", style.accent, "left");
-    drawStateLabel(context, visualState, x, y, width, style);
+    if (card.type !== "symbol") {
+      drawText(context, TYPE_LABELS[card.type], x + 21, y + 18, "500 8px 'DM Mono', Consolas, monospace", style.accent, "left");
+      drawStateLabel(context, visualState, x, y, width, style);
+    }
     return { x, y, width, height, style };
   }
 
@@ -277,11 +278,33 @@
     validateVisualState(visualState);
     const base = drawCardBase(context, card, rect, visualState);
     const symbolFontSize = Math.max(25, Math.min(46, rect.width * 0.31));
-    const nameFontSize = Math.max(10, Math.min(14, rect.width * 0.095));
     drawText(context, String(card.atomicNumber), base.x + base.width - 12, base.y + 35, "10px 'DM Mono', Consolas, monospace", "#a9bbb4", "right");
     drawText(context, card.symbol, base.x + base.width / 2, base.y + base.height * 0.54, `600 ${symbolFontSize}px 'Space Grotesk', 'Segoe UI', sans-serif`, "#f0f3ef");
-    drawText(context, card.name, base.x + base.width / 2, base.y + base.height - 17, `600 ${nameFontSize}px 'DM Sans', 'Segoe UI', sans-serif`, base.style.accent);
+    if (card.state === "correct" || card.state === "matched") {
+      const nameFontSize = Math.max(10, Math.min(14, rect.width * 0.095));
+      drawText(context, elementDatabase.getElementByAtomicNumber(card.atomicNumber).name, base.x + base.width / 2, base.y + base.height - 17, `600 ${nameFontSize}px 'DM Sans', 'Segoe UI', sans-serif`, base.style.accent);
+    }
     context.restore();
+  }
+
+  function shuffleCards(cards, previousOrder = []) {
+    if (!Array.isArray(cards)) throw new TypeError("Cards must be provided as an array.");
+    if (!Array.isArray(previousOrder)) throw new TypeError("The previous card order must be an array.");
+
+    const shuffledCards = cards.slice();
+    for (let index = shuffledCards.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      [shuffledCards[index], shuffledCards[swapIndex]] = [shuffledCards[swapIndex], shuffledCards[index]];
+    }
+    if (
+      shuffledCards.length > 1 &&
+      previousOrder.length === shuffledCards.length &&
+      shuffledCards.every((card, index) => card.id === previousOrder[index])
+    ) {
+      [shuffledCards[0], shuffledCards[1]] = [shuffledCards[1], shuffledCards[0]];
+    }
+    cards.splice(0, cards.length, ...shuffledCards);
+    return cards;
   }
 
   function renderElementCard(context, card, rect, options = {}) {
@@ -416,6 +439,7 @@
     validateMatch,
     setCardVisualState,
     updateCardTransitions,
+    shuffleCards,
     layoutCards,
     renderSymbolCard,
     renderElementCard,
